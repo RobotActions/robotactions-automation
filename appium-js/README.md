@@ -171,6 +171,32 @@ For platform-specific selectors, use `driver.isAndroid` / `driver.isIOS` inside 
 
 ## App Install & Upload
 
+### Demo app under test
+
+The login feature and `test/specs/login.spec.ts` drive the Login screen of the
+[WebdriverIO Native Demo App](https://github.com/webdriverio/native-demo-app). The app has
+no backend: any well-formed email with a password of 8+ characters logs in. No binary is
+committed here.
+
+**Android**: the grid installs the published release straight from GitHub:
+
+```env
+APP_PATH=https://github.com/webdriverio/native-demo-app/releases/download/v2.2.0/android.wdio.native.app.v2.2.0.apk
+APP_PACKAGE=com.wdiodemoapp
+APP_ACTIVITY=.MainActivity
+```
+
+**iOS**: upstream only publishes a simulator build, so a real device needs one built from
+source and signed for your devices. Build `v2.2.0` for `generic/platform=iOS` with your own
+team and bundle id (on Xcode 27, raise the deployment target to 16.0), upload the `.ipa` to
+your App Library, then:
+
+```env
+PLATFORM=ios
+BUNDLE_ID=<the bundle id you signed>
+APP_PATH=ra-app://<library id>
+```
+
 ### Auto-install via config
 
 Set `APP_PATH` in `.env` to auto-install the app before test execution:
