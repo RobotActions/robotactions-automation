@@ -64,6 +64,11 @@ const iosCapability = {
     ...(process.env.BUNDLE_ID ? { 'appium:bundleId': process.env.BUNDLE_ID } : {}),
     'appium:deviceClass': deviceClass('iPhone'),
     'appium:noReset': true,
+    // With noReset the XCUITest driver defaults shouldTerminateApp to false, so
+    // the app under test stays in the foreground after the session ends and the
+    // next user of the device finds it open. Ask for termination explicitly;
+    // noReset still keeps the app installed and its data intact.
+    'appium:shouldTerminateApp': true,
     'appium:newCommandTimeout': 120,
     'appium:wdaLaunchTimeout': 120000,
     'appium:wdaConnectionTimeout': 120000,
@@ -113,6 +118,12 @@ export const config = {
     headers: {
         ...(process.env.AUTH_TOKEN ? { Authorization: `Bearer ${process.env.AUTH_TOKEN}` } : {}),
     },
+
+    // webdriver logs every command's RESULT at info level and only shortens
+    // screenshots, so a getPageSource() call prints the whole XML tree (hundreds
+    // of lines per call). Mask the XML body in logs; the value the test receives
+    // is unchanged. No commas in the regex: WebdriverIO splits this string on them.
+    maskingPatterns: '/RESULT (<\\?xml[\\s\\S]*)/',
 
     framework: 'cucumber',
     cucumberOpts: {
