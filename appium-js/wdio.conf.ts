@@ -1,5 +1,5 @@
 import 'dotenv/config';
-import { createResultTracker, reportTestName, suiteName } from './ra-report';
+import { createResultTracker, projectPath, reportTestId, reportTestName, suiteName, testIdFor } from './ra-report';
 import {
     type Capability, type Platform, baseUrl, browserCapability, currentPlatform, deviceClass,
     isBrowserPlatform, specsFor,
@@ -193,9 +193,16 @@ export const config = {
         }
     },
 
-    /** Names the session after whichever scenario is currently running. */
-    beforeScenario: async function (world: { pickle: { name: string } }) {
-        await reportTestName(world.pickle.name);
+    /**
+     * Names the session after whichever scenario is currently running and
+     * tags it with that scenario's test id. The id hashes the step texts as
+     * well as the name: every row of a Scenario Outline shares one name, and
+     * only the substituted steps tell the rows apart.
+     */
+    beforeScenario: async function (world: { pickle: { uri: string; name: string; steps: readonly { text: string }[] } }) {
+        const { uri, name, steps } = world.pickle;
+        await reportTestName(name);
+        await reportTestId(testIdFor(`${projectPath(uri)}::${name}::${steps.map((s) => s.text).join('|')}`));
     },
 
     /** Records this scenario's outcome; the aggregate verdict reports once in `after`. */
