@@ -13,6 +13,8 @@
  * by last-write-wins.
  */
 import 'dotenv/config';
+import { createHash } from 'node:crypto';
+import * as path from 'node:path';
 
 /** Suite label persisted by the grid as `sessions.test_suite`. */
 export function suiteName(fallback = 'appium-js'): string {
@@ -50,6 +52,41 @@ export async function reportTestName(name: string): Promise<void> {
         );
     } catch (err) {
         console.warn('[ra-report] failed to report test name:', (err as Error)?.message ?? err);
+    }
+}
+
+/**
+ * Stable per-test id: the same test on the same platform gets the same id on
+ * every run, so the dashboard's per-test history page can line its runs up.
+ *
+ * `key` identifies the test inside the project (feature path + scenario, or
+ * spec path + full title). It is hashed with the platform, because one
+ * scenario run on Android Chrome and on iOS Safari is two histories.
+ * Renaming the test, or moving its file, starts a new history.
+ */
+export function testIdFor(key: string, platform = process.env.PLATFORM || 'android'): string {
+    const hash = createHash('sha1').update(`${platform}::${key}`).digest('hex').slice(0, 10).toUpperCase();
+    return `APPIUMJS-${platform.toUpperCase()}-${hash}`;
+}
+
+/** Path relative to this project, so the id does not depend on the checkout location. */
+export function projectPath(file: string): string {
+    return path.relative(__dirname, file).split(path.sep).join('/');
+}
+
+/**
+ * Sets the CURRENT test's id via the `ra:test-id` magic verb. A `ra:testId`
+ * capability would tag the whole session, and a worker runs every test in its
+ * spec files over one session, so the id is set per test instead. Best-effort.
+ */
+export async function reportTestId(id: string): Promise<void> {
+    try {
+        await (globalThis as { browser?: { executeScript: (script: string, args: unknown[]) => Promise<unknown> } }).browser?.executeScript(
+            `ra:test-id=${id}`,
+            [],
+        );
+    } catch (err) {
+        console.warn('[ra-report] failed to report test id:', (err as Error)?.message ?? err);
     }
 }
 

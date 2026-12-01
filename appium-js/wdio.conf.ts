@@ -1,15 +1,20 @@
 import 'dotenv/config';
-import { createResultTracker, reportTestName, suiteName } from './ra-report';
+import { createResultTracker, projectPath, reportTestId, reportTestName, suiteName, testIdFor } from './ra-report';
+import {
+    type Capability, type Platform, baseUrl, browserCapability, currentPlatform, deviceClass,
+    isBrowserPlatform, specsFor,
+} from './platform';
 
-const platform = (process.env.PLATFORM || 'android').toLowerCase();
+// android | ios (native app), web (desktop browser), mobileweb (Chrome on an
+// Android device) or ios-mobileweb (Safari on an iOS device). See platform.ts.
+const platform: Platform = currentPlatform();
 
 // Android and Android TV/Chromecast share one Appium platformName
 // ("Android"), and the iOS fleet can hold an iPad alongside the iPhones — so
 // a request with no class filter can be handed a TV or a tablet instead of a
 // phone. appium:deviceClass is what the grid's slot matcher enforces (every
 // slot advertises one: "Phone", "iPhone", "iPad", "TV", "AppleTV"). Default
-// per-platform below; DEVICE_CLASS overrides it either way.
-const deviceClass = (defaultClass: string) => process.env.DEVICE_CLASS || defaultClass;
+// per-platform below; DEVICE_CLASS overrides it either way (platform.ts).
 
 // One session per worker for the whole run of feature files it's handed —
 // tracked here so the verdict survives across every scenario. See
@@ -37,6 +42,10 @@ const androidCapability = {
     ...(process.env.APP_ACTIVITY ? { 'appium:appActivity': process.env.APP_ACTIVITY } : {}),
     'appium:deviceClass': deviceClass('Phone'),
     'appium:noReset': true,
+    // As on iOS: with noReset the UiAutomator2 driver leaves the app under
+    // test running when the session ends. Terminate it explicitly; noReset
+    // still keeps the app installed and its data intact.
+    'appium:shouldTerminateApp': true,
     'appium:autoGrantPermissions': true,
     'appium:newCommandTimeout': 120,
     // App install: set APP_PATH to .apk file path or URL for auto-install
@@ -64,6 +73,11 @@ const iosCapability = {
     ...(process.env.BUNDLE_ID ? { 'appium:bundleId': process.env.BUNDLE_ID } : {}),
     'appium:deviceClass': deviceClass('iPhone'),
     'appium:noReset': true,
+    // With noReset the XCUITest driver defaults shouldTerminateApp to false, so
+    // the app under test stays in the foreground after the session ends and the
+    // next user of the device finds it open. Ask for termination explicitly;
+    // noReset still keeps the app installed and its data intact.
+    'appium:shouldTerminateApp': true,
     'appium:newCommandTimeout': 120,
     'appium:wdaLaunchTimeout': 120000,
     'appium:wdaConnectionTimeout': 120000,
@@ -86,7 +100,22 @@ const iosCapability = {
     'ra:testsuite': suiteName(),
 };
 
-const activeCapability = platform === 'ios' ? iosCapability : androidCapability;
+/** Capability for a platform: the native-app ones above, or a browser one. */
+export function capabilityFor(p: Platform): Capability {
+    if (p === 'ios') return iosCapability;
+    if (p === 'android') return androidCapability;
+    return browserCapability(p);
+}
+
+/** Tag filter for a platform. With no app configured the native-app features
+ *  (login, …) can only fail: they would drive a placeholder package. Run the
+ *  device-level smoke alone until APP_PACKAGE / BUNDLE_ID / APP_PATH is set.
+ *  Browser platforms need no app. A CLI --cucumberOpts.tagExpression still
+ *  overrides this. */
+export function tagExpressionFor(p: Platform): string {
+    if (isBrowserPlatform(p)) return '';
+    return process.env.APP_PACKAGE || process.env.BUNDLE_ID || process.env.APP_PATH ? '' : '@device';
+}
 
 // GRID_HOST may include port (e.g. "localhost:5555")
 const gridHost = process.env.GRID_HOST || 'localhost:5555';
@@ -96,14 +125,15 @@ const port = parseInt(portStr || '5555', 10);
 export const config = {
     runner: 'local' as const,
 
-    specs: [
-        './features/**/*.feature',
-    ],
+    specs: specsFor(platform),
     exclude: [],
 
     maxInstances: 1,
 
-    capabilities: [activeCapability],
+    capabilities: [capabilityFor(platform)],
+
+    // Browser suites open paths relative to this (BASE_URL overrides).
+    baseUrl: baseUrl(),
 
     // Appium server connection
     protocol: 'http' as const,
@@ -113,6 +143,12 @@ export const config = {
     headers: {
         ...(process.env.AUTH_TOKEN ? { Authorization: `Bearer ${process.env.AUTH_TOKEN}` } : {}),
     },
+
+    // webdriver logs every command's RESULT at info level and only shortens
+    // screenshots, so a getPageSource() call prints the whole XML tree (hundreds
+    // of lines per call). Mask the XML body in logs; the value the test receives
+    // is unchanged. No commas in the regex: WebdriverIO splits this string on them.
+    maskingPatterns: '/RESULT (<\\?xml[\\s\\S]*)/',
 
     framework: 'cucumber',
     cucumberOpts: {
@@ -125,12 +161,10 @@ export const config = {
         snippets: true,
         source: true,
         strict: false,
-        // With no app configured the app features (login, …) can only fail:
-        // they would drive a placeholder package. Run the device-level smoke
-        // alone until APP_PACKAGE / BUNDLE_ID / APP_PATH is set. A CLI
-        // --cucumberOpts.tagExpression still overrides this.
-        tagExpression: process.env.APP_PACKAGE || process.env.BUNDLE_ID || process.env.APP_PATH ? '' : '@device',
-        timeout: 60000,
+        tagExpression: tagExpressionFor(platform),
+        // Device browsers are slower than native steps: a mobile page load
+        // plus hydration can take most of a minute on an older handset.
+        timeout: isBrowserPlatform(platform) ? 180000 : 60000,
         ignoreUndefinedDefinitions: false,
     },
 
@@ -159,9 +193,16 @@ export const config = {
         }
     },
 
-    /** Names the session after whichever scenario is currently running. */
-    beforeScenario: async function (world: { pickle: { name: string } }) {
-        await reportTestName(world.pickle.name);
+    /**
+     * Names the session after whichever scenario is currently running and
+     * tags it with that scenario's test id. The id hashes the step texts as
+     * well as the name: every row of a Scenario Outline shares one name, and
+     * only the substituted steps tell the rows apart.
+     */
+    beforeScenario: async function (world: { pickle: { uri: string; name: string; steps: readonly { text: string }[] } }) {
+        const { uri, name, steps } = world.pickle;
+        await reportTestName(name);
+        await reportTestId(testIdFor(`${projectPath(uri)}::${name}::${steps.map((s) => s.text).join('|')}`));
     },
 
     /** Records this scenario's outcome; the aggregate verdict reports once in `after`. */

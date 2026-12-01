@@ -1,5 +1,5 @@
 import { config as baseConfig } from './wdio.conf';
-import { createResultTracker, reportTestName } from './ra-report';
+import { createResultTracker, projectPath, reportTestId, reportTestName, testIdFor } from './ra-report';
 
 /**
  * Secondary config for regular (non-BDD) Mocha tests.
@@ -28,9 +28,10 @@ export const config = {
 
     cucumberOpts: undefined,
 
-    /** Names the session after whichever `it()` is currently running. */
-    beforeTest: async function (test: { title: string }) {
+    /** Names the session after whichever `it()` is currently running and tags it with that test's id. */
+    beforeTest: async function (test: { title: string; fullTitle: string; file: string }) {
         await reportTestName(test.title);
+        await reportTestId(testIdFor(`${projectPath(test.file)}::${test.fullTitle}`));
     },
 
     /** Records this test's outcome; the aggregate verdict reports once in `after`. */

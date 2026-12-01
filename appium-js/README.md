@@ -1,6 +1,14 @@
 # Appium + WebdriverIO + Cucumber Template
 
-Mobile BDD test automation using WebdriverIO, Appium, and Cucumber. Supports Android and iOS devices via a shared step-definition and page-object layer.
+BDD test automation using WebdriverIO, Appium, and Cucumber. One project covers three kinds of run:
+
+| Run | Target | Features |
+|-----|--------|----------|
+| Native app | Your app on a real Android or iOS device | `features/*.feature` |
+| Mobile web | Chrome on a real Android device, Safari on a real iOS device | `features/mobileweb/` |
+| Desktop web | A desktop browser on a grid node | `features/web/` |
+
+The browser suites drive robotactions.com out of the box (`BASE_URL` changes the site).
 
 > **Running this against a RobotActions grid?** You need two things from your account: the
 > **grid URL** and an **auth token**. Put them in `.env` (see `.env.example`) — never in a
@@ -8,8 +16,8 @@ Mobile BDD test automation using WebdriverIO, Appium, and Cucumber. Supports And
 > troubleshooting table live in
 > [**docs/connecting-to-the-grid.md**](../docs/connecting-to-the-grid.md).
 >
-> These tests need a real device, so unlike the browser templates there is no local
-> fallback — a grid (or a locally attached device with Appium running) is required.
+> Every run goes through a grid (or, for the device runs, a locally attached device with
+> Appium running). There is no local-browser fallback.
 
 
 ## Quick Start
@@ -37,18 +45,30 @@ npm run test:regular
 ```
 appium-js/
 ├── features/                    # Cucumber feature files
-│   └── login.feature
-├── pageobjects/                 # Mobile page object models
+│   ├── login.feature            # Native app: demo app login screen
+│   ├── smoke.feature            # Native: device-level smoke (@device, no app needed)
+│   ├── mobileweb/               # Mobile web: robotactions.com in the device browser
+│   └── web/                     # Desktop web: robotactions.com in a grid browser
+├── pageobjects/                 # Page object models
 │   ├── Page.ts                  # Base page with mobile helpers (tap, swipe, typeText)
-│   └── LoginPage.ts             # Login screen page object
+│   ├── LoginPage.ts             # Login screen page object
+│   └── RobotActionsMobileWebPage.ts  # robotactions.com on a phone
 ├── step-definitions/            # Cucumber glue code
 │   ├── hooks.ts                 # Before/After hooks, app launch guard
-│   └── login.steps.ts           # Login step definitions
+│   ├── login.steps.ts           # Login step definitions
+│   ├── smoke.steps.ts           # Device smoke steps
+│   ├── robotactions-mobileweb.steps.ts
+│   └── robotactions-web.steps.ts
 ├── test/
 │   └── specs/
 │       └── login.spec.ts        # Regular Mocha tests
-├── wdio.conf.ts                 # Primary Cucumber/BDD config
-├── wdio.mocha.conf.ts           # Secondary Mocha config
+├── platform.ts                  # PLATFORM → capabilities + feature folder
+├── wdio.conf.ts                 # Primary Cucumber/BDD config (follows PLATFORM)
+├── wdio.web.conf.ts             # Pinned: desktop browser
+├── wdio.mobileweb.conf.ts       # Pinned: Chrome on Android
+├── wdio.ios-mobileweb.conf.ts   # Pinned: Safari on iOS
+├── wdio.grid-smoke.conf.ts      # Device-level grid smoke
+├── wdio.mocha.conf.ts           # Secondary Mocha config (native app)
 ├── tsconfig.json
 ├── .env.example
 └── package.json
@@ -60,7 +80,10 @@ All device and server settings are controlled via environment variables (set in 
 
 | Variable        | Default              | Description                                      |
 |-----------------|----------------------|--------------------------------------------------|
-| `PLATFORM`      | `android`            | Target platform: `android` or `ios`              |
+| `PLATFORM`      | `android`            | What `npm test` runs: `android` / `ios` (native app), `mobileweb` (Chrome on Android), `ios-mobileweb` (Safari on iOS), `web` (desktop browser) |
+| `BASE_URL`      | `https://robotactions.com` | Site the desktop-web suite opens |
+| `BROWSER`       | `chrome`             | Desktop browser for `web` (`chrome`, `firefox`, `MicrosoftEdge`: whatever your grid's browser nodes offer) |
+| `WINDOW_SIZE`   | `1920,1080`          | Desktop browser window size for `web`, set by launch flag |
 | `DEVICE_UDID`   | `emulator-5554`      | ADB serial (Android) or device UDID (iOS)        |
 | `APP_PACKAGE`   | `com.example.app`    | Android app package name                         |
 | `APP_ACTIVITY`  | `.MainActivity`      | Android launch activity                          |
@@ -85,9 +108,17 @@ failure. Reporting is best-effort and never fails the run.
 
 | Command              | Description                          |
 |----------------------|--------------------------------------|
-| `npm test`           | Run the Cucumber features. With no `APP_PACKAGE` / `BUNDLE_ID` / `APP_PATH` set, only the `@device` smoke runs; set one to include the app features |
-| `npm run test:regular` | Run Mocha specs in `test/specs/`   |
+| `npm test`           | Run the Cucumber features for `PLATFORM`. For `android` / `ios` with no `APP_PACKAGE` / `BUNDLE_ID` / `APP_PATH` set, only the `@device` smoke runs; set one to include the app features |
+| `npm run test:web`   | Desktop browser on a grid node, robotactions.com (`BROWSER` picks the browser) |
+| `npm run test:mobileweb` | Chrome on a real Android phone, robotactions.com |
+| `npm run test:mobileweb:ios` | Safari on a real iPhone, robotactions.com |
+| `npm run test:regular` | Run Mocha specs in `test/specs/` (native app) |
+| `npm run test:grid-smoke` | Device-level smoke across Android and iOS slots, no app needed |
 | `npm run test:debug` | Run with Node inspector attached     |
+
+Narrow any Cucumber run by tag, e.g. the mobile-web smoke tier:
+`npm run test:mobileweb -- --cucumberOpts.tagExpression='@smoke'`. The pinned
+`test:web` / `test:mobileweb*` scripts ignore `PLATFORM`, so they work whatever `.env` says.
 
 ## VS Code
 
@@ -108,12 +139,13 @@ open — `.vscode/extensions.json` lists them:
 | `CucumberOpen.cucumber-official` | Step autocomplete and go-to-definition inside `.feature` files |
 
 `webdriverio.configFilePattern` in `.vscode/settings.json` is scoped to this folder, so the
-Testing view shows the three configs here: the Cucumber suite, the Mocha specs, and the
-device-level grid smoke. Environment comes from `.env` via `webdriverio.envFiles`
+Testing view shows the configs here: the Cucumber suite (follows `PLATFORM`), the Mocha
+specs, the device-level grid smoke, and one pinned config each for desktop web, Android
+Chrome and iOS Safari. Environment comes from `.env` via `webdriverio.envFiles`
 (`PLATFORM`, `GRID_HOST`, `AUTH_TOKEN`, slot counts); `overrideEnv` is left `false` so a
 token exported in the shell still wins over the checked-out file.
 
-A run still needs a reachable device — the extension only replaces the command line, not
+A run still needs a reachable device or grid browser — the extension only replaces the command line, not
 the Appium server or grid connection described below. Debugging a whole config is in
 `.vscode/launch.json`; `autoAttachChildProcesses` is on, without which breakpoints in
 `step-definitions/` never fire, because the local runner executes specs in worker
@@ -170,6 +202,32 @@ get usernameInput() { return $('~username'); }
 For platform-specific selectors, use `driver.isAndroid` / `driver.isIOS` inside the page object.
 
 ## App Install & Upload
+
+### Demo app under test
+
+The login feature and `test/specs/login.spec.ts` drive the Login screen of the
+[WebdriverIO Native Demo App](https://github.com/webdriverio/native-demo-app). The app has
+no backend: any well-formed email with a password of 8+ characters logs in. No binary is
+committed here.
+
+**Android**: the grid installs the published release straight from GitHub:
+
+```env
+APP_PATH=https://github.com/webdriverio/native-demo-app/releases/download/v2.2.0/android.wdio.native.app.v2.2.0.apk
+APP_PACKAGE=com.wdiodemoapp
+APP_ACTIVITY=.MainActivity
+```
+
+**iOS**: upstream only publishes a simulator build, so a real device needs one built from
+source and signed for your devices. Build `v2.2.0` for `generic/platform=iOS` with your own
+team and bundle id (on Xcode 27, raise the deployment target to 16.0), upload the `.ipa` to
+your App Library, then:
+
+```env
+PLATFORM=ios
+BUNDLE_ID=<the bundle id you signed>
+APP_PATH=ra-app://<library id>
+```
 
 ### Auto-install via config
 
