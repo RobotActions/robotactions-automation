@@ -125,9 +125,80 @@ failure. Reporting is best-effort and never fails the run.
 | `npm run test:grid-smoke` | Device-level smoke across Android and iOS slots, no app needed |
 | `npm run test:debug` | Run with Node inspector attached     |
 
-Narrow any Cucumber run by tag, e.g. the mobile-web smoke tier:
-`npm run test:mobileweb -- --cucumberOpts.tagExpression='@smoke'`. The pinned
-`test:web` / `test:mobileweb*` scripts ignore `PLATFORM`, so they work whatever `.env` says.
+The pinned `test:web` / `test:mobileweb*` scripts ignore `PLATFORM`, so they work whatever
+`.env` says.
+
+### Platforms
+
+| `PLATFORM` | Runs on | Features | Pinned script |
+|------------|---------|----------|---------------|
+| `android` | Native app on a real Android phone | `features/*.feature` | `npm test` with `PLATFORM=android` |
+| `ios` | Native app on a real iPhone | `features/*.feature` | `npm test` with `PLATFORM=ios` |
+| `mobileweb` | Chrome on a real Android phone | `features/mobileweb/` | `npm run test:mobileweb` |
+| `ios-mobileweb` | Safari on a real iPhone | `features/mobileweb/` | `npm run test:mobileweb:ios` |
+| `web` | Desktop browser on a grid node (`BROWSER`) | `features/web/` | `npm run test:web` |
+
+Any variable set in the shell wins over `.env`, so a platform can be picked per run
+without editing the file, e.g. `PLATFORM=ios npm test`.
+
+### Tags
+
+| Tag | Where | Selects |
+|-----|-------|---------|
+| `@smoke` | Every suite | A quick tier: one scenario per demo-app area, the whole device smoke, the mobile-web and desktop-web smoke scenarios |
+| `@device` | `smoke.feature` | Device-level checks that need no app. The only tag that runs when no app is configured |
+| `@login` | `login.feature` | Login and sign-up |
+| `@navigation` | `navigation.feature` | Tabs and the web context |
+| `@forms` | `forms.feature` | Input, switch, dropdown, buttons |
+| `@swipe` | `swipe.feature` | Carousel and scrolling |
+| `@drag` | `drag.feature` | Drag and drop |
+| `@data` | `data.feature` | Data across app restarts |
+| `@android-only` | `forms.feature` (dropdown) | Skipped on iOS by `step-definitions/hooks.ts` |
+| `@ios-only` | _(none yet)_ | Skipped on Android by `step-definitions/hooks.ts` |
+| `@mobileweb` | `features/mobileweb/` | The device-browser suite |
+| `@sanity` | `features/mobileweb/` | The deeper mobile-web checks beyond `@smoke` |
+| `@robotactions` | `features/web/` | The desktop-web suite |
+
+`smoke.feature` is tagged `@smoke` as well as `@device`, so `@smoke` on a native platform
+also runs the device checks. Use `'@smoke and not @device'` for the app scenarios alone.
+
+### CLI recipes
+
+```bash
+# Native app, platform from .env
+npm test
+
+# Pick the platform for one run
+PLATFORM=android npm test
+PLATFORM=ios BUNDLE_ID=com.ra.rds.wdiodemoapp APP_PATH=ra-app://<library id> npm test
+
+# One area, or several, by tag (Cucumber tag expressions: and / or / not, parentheses)
+npm test -- --cucumberOpts.tagExpression='@swipe'
+npm test -- --cucumberOpts.tagExpression='@forms or @drag'
+npm test -- --cucumberOpts.tagExpression='@smoke and not @device'
+npm test -- --cucumberOpts.tagExpression='not @android-only'
+
+# One feature file
+npm test -- --spec features/login.feature
+
+# Pin one device (UDID from the grid's /status, see .env.example)
+DEVICE_UDID=00008030-00092DE93660802E PLATFORM=ios npm test -- --spec features/swipe.feature
+
+# Browsers
+npm run test:web
+BROWSER=firefox WINDOW_SIZE=1440,900 npm run test:web
+npm run test:mobileweb -- --cucumberOpts.tagExpression='@smoke'
+npm run test:mobileweb:ios -- --cucumberOpts.tagExpression='@sanity'
+
+# Mocha specs, filtered by test title
+npm run test:regular -- --mochaOpts.grep='login'
+
+# Device-level smoke across Android and iOS, no app needed
+npm run test:grid-smoke
+```
+
+A `tagExpression` given on the command line replaces the default filter, including the
+`@device`-only filter used when no app is configured.
 
 ## VS Code
 
