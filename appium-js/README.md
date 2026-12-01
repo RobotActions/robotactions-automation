@@ -45,17 +45,26 @@ npm run test:regular
 ```
 appium-js/
 ├── features/                    # Cucumber feature files
-│   ├── login.feature            # Native app: demo app login screen
+│   ├── login.feature            # Native app: login and sign-up
+│   ├── navigation.feature       # Native app: every tab opens its screen; Webview exposes a web context
+│   ├── forms.feature            # Native app: text input, switch, dropdown, alert buttons
+│   ├── swipe.feature            # Native app: carousel swipes, scroll to a hidden element
+│   ├── drag.feature             # Native app: drag-and-drop puzzle
+│   ├── data.feature             # Native app: in-memory vs on-disk data across an app restart
 │   ├── smoke.feature            # Native: device-level smoke (@device, no app needed)
 │   ├── mobileweb/               # Mobile web: robotactions.com in the device browser
 │   └── web/                     # Desktop web: robotactions.com in a grid browser
 ├── pageobjects/                 # Page object models
 │   ├── Page.ts                  # Base page with mobile helpers (tap, swipe, typeText)
-│   ├── LoginPage.ts             # Login screen page object
+│   ├── DemoAppPage.ts           # Demo app helpers: tabs, alerts, scrolling, drag, restart
+│   ├── LoginPage.ts             # Login / Sign up screen
+│   ├── NavigationPage.ts        # Tab bar, screens, web context
+│   ├── FormsPage.ts / SwipePage.ts / DragPage.ts / DataPage.ts
 │   └── RobotActionsMobileWebPage.ts  # robotactions.com on a phone
 ├── step-definitions/            # Cucumber glue code
 │   ├── hooks.ts                 # Before/After hooks, app launch guard
-│   ├── login.steps.ts           # Login step definitions
+│   ├── login.steps.ts           # Login and sign-up steps
+│   ├── demo-app.steps.ts        # Navigation, Forms, Swipe, Drag, Data steps
 │   ├── smoke.steps.ts           # Device smoke steps
 │   ├── robotactions-mobileweb.steps.ts
 │   └── robotactions-web.steps.ts
@@ -205,10 +214,23 @@ For platform-specific selectors, use `driver.isAndroid` / `driver.isIOS` inside 
 
 ### Demo app under test
 
-The login feature and `test/specs/login.spec.ts` drive the Login screen of the
+The native-app features and `test/specs/login.spec.ts` drive the
 [WebdriverIO Native Demo App](https://github.com/webdriverio/native-demo-app). The app has
 no backend: any well-formed email with a password of 8+ characters logs in. No binary is
 committed here.
+
+| Feature | Covers |
+|---------|--------|
+| `login.feature` | Login, sign-up, and their validation messages |
+| `navigation.feature` | Every tab opens its screen; the Webview tab exposes a `WEBVIEW` context |
+| `forms.feature` | Typing, a switch, a dropdown, an alert from an active button, a disabled button |
+| `swipe.feature` | Swiping a carousel card by card, scrolling down to a hidden element |
+| `drag.feature` | Dragging one piece, and completing the nine-piece puzzle |
+| `data.feature` | Terminating and relaunching the app: on-disk data survives, in-memory data does not |
+
+Run one area with its tag, e.g. `npm test -- --cucumberOpts.tagExpression='@swipe'`;
+`@smoke` picks one scenario per area. The dropdown scenario is tagged `@android-only`: in
+the v2.2.0 build the dropdown does not open on iOS, so it is skipped there.
 
 **Android**: the grid installs the published release straight from GitHub:
 
