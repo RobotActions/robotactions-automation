@@ -42,6 +42,10 @@ const androidCapability = {
     ...(process.env.APP_ACTIVITY ? { 'appium:appActivity': process.env.APP_ACTIVITY } : {}),
     'appium:deviceClass': deviceClass('Phone'),
     'appium:noReset': true,
+    // As on iOS: with noReset the UiAutomator2 driver leaves the app under
+    // test running when the session ends. Terminate it explicitly; noReset
+    // still keeps the app installed and its data intact.
+    'appium:shouldTerminateApp': true,
     'appium:autoGrantPermissions': true,
     'appium:newCommandTimeout': 120,
     // App install: set APP_PATH to .apk file path or URL for auto-install
