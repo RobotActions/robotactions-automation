@@ -251,6 +251,11 @@ BUNDLE_ID=<the bundle id you signed>
 APP_PATH=ra-app://<library id>
 ```
 
+An App Library entry expires 48 hours after upload (`expiresAt` in the upload response and in
+`app_list`); the signature itself lasts as long as its provisioning profile. Before a demo,
+re-upload the same `.ipa` and update `APP_PATH`. Uploading under the same file name replaces the
+old entry, so the old `ra-app://` id stops working.
+
 ### Auto-install via config
 
 Set `APP_PATH` in `.env` to auto-install the app before test execution:
