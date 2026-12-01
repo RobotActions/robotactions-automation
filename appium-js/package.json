@@ -6,7 +6,11 @@
     "pretest": "[ -d node_modules ] || npm install",
     "test": "wdio run wdio.conf.ts",
     "test:regular": "wdio run wdio.mocha.conf.ts",
-    "test:debug": "wdio run wdio.conf.ts --inspect"
+    "test:debug": "wdio run wdio.conf.ts --inspect",
+    "test:web": "wdio run wdio.web.conf.ts",
+    "test:mobileweb": "wdio run wdio.mobileweb.conf.ts",
+    "test:mobileweb:ios": "wdio run wdio.ios-mobileweb.conf.ts",
+    "test:grid-smoke": "wdio run wdio.grid-smoke.conf.ts"
   },
   "devDependencies": {
     "@wdio/cli": "^9.24.0",

@@ -1,15 +1,20 @@
 import 'dotenv/config';
 import { createResultTracker, reportTestName, suiteName } from './ra-report';
+import {
+    type Capability, type Platform, baseUrl, browserCapability, currentPlatform, deviceClass,
+    isBrowserPlatform, specsFor,
+} from './platform';
 
-const platform = (process.env.PLATFORM || 'android').toLowerCase();
+// android | ios (native app), web (desktop browser), mobileweb (Chrome on an
+// Android device) or ios-mobileweb (Safari on an iOS device). See platform.ts.
+const platform: Platform = currentPlatform();
 
 // Android and Android TV/Chromecast share one Appium platformName
 // ("Android"), and the iOS fleet can hold an iPad alongside the iPhones — so
 // a request with no class filter can be handed a TV or a tablet instead of a
 // phone. appium:deviceClass is what the grid's slot matcher enforces (every
 // slot advertises one: "Phone", "iPhone", "iPad", "TV", "AppleTV"). Default
-// per-platform below; DEVICE_CLASS overrides it either way.
-const deviceClass = (defaultClass: string) => process.env.DEVICE_CLASS || defaultClass;
+// per-platform below; DEVICE_CLASS overrides it either way (platform.ts).
 
 // One session per worker for the whole run of feature files it's handed —
 // tracked here so the verdict survives across every scenario. See
@@ -91,7 +96,22 @@ const iosCapability = {
     'ra:testsuite': suiteName(),
 };
 
-const activeCapability = platform === 'ios' ? iosCapability : androidCapability;
+/** Capability for a platform: the native-app ones above, or a browser one. */
+export function capabilityFor(p: Platform): Capability {
+    if (p === 'ios') return iosCapability;
+    if (p === 'android') return androidCapability;
+    return browserCapability(p);
+}
+
+/** Tag filter for a platform. With no app configured the native-app features
+ *  (login, …) can only fail: they would drive a placeholder package. Run the
+ *  device-level smoke alone until APP_PACKAGE / BUNDLE_ID / APP_PATH is set.
+ *  Browser platforms need no app. A CLI --cucumberOpts.tagExpression still
+ *  overrides this. */
+export function tagExpressionFor(p: Platform): string {
+    if (isBrowserPlatform(p)) return '';
+    return process.env.APP_PACKAGE || process.env.BUNDLE_ID || process.env.APP_PATH ? '' : '@device';
+}
 
 // GRID_HOST may include port (e.g. "localhost:5555")
 const gridHost = process.env.GRID_HOST || 'localhost:5555';
@@ -101,14 +121,15 @@ const port = parseInt(portStr || '5555', 10);
 export const config = {
     runner: 'local' as const,
 
-    specs: [
-        './features/**/*.feature',
-    ],
+    specs: specsFor(platform),
     exclude: [],
 
     maxInstances: 1,
 
-    capabilities: [activeCapability],
+    capabilities: [capabilityFor(platform)],
+
+    // Browser suites open paths relative to this (BASE_URL overrides).
+    baseUrl: baseUrl(),
 
     // Appium server connection
     protocol: 'http' as const,
@@ -136,12 +157,10 @@ export const config = {
         snippets: true,
         source: true,
         strict: false,
-        // With no app configured the app features (login, …) can only fail:
-        // they would drive a placeholder package. Run the device-level smoke
-        // alone until APP_PACKAGE / BUNDLE_ID / APP_PATH is set. A CLI
-        // --cucumberOpts.tagExpression still overrides this.
-        tagExpression: process.env.APP_PACKAGE || process.env.BUNDLE_ID || process.env.APP_PATH ? '' : '@device',
-        timeout: 60000,
+        tagExpression: tagExpressionFor(platform),
+        // Device browsers are slower than native steps: a mobile page load
+        // plus hydration can take most of a minute on an older handset.
+        timeout: isBrowserPlatform(platform) ? 180000 : 60000,
         ignoreUndefinedDefinitions: false,
     },
 
