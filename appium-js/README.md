@@ -276,6 +276,66 @@ The suite needs no app under test: it uses the home screen and the system Settin
 To test your own TV app, open it with `tv().openApp('<package or bundle id>')` and reuse
 the same steps.
 
+### Environment variables
+
+| Variable | Needed | `androidtv` | `tvos` |
+|----------|--------|-------------|--------|
+| `GRID_HOST` | Yes | Grid `host:port`, e.g. `192.168.2.2:5555` | same |
+| `AUTH_TOKEN` | Yes, on an authenticated grid | Bearer token for the grid | same |
+| `PLATFORM` | Only with `npm test` | `androidtv` | `tvos` |
+| `DEVICE_CLASS` | No | Default `TV` | Default `AppleTV` |
+| `DEVICE_UDID` | No | Pins one TV, e.g. `27101HFDD79RBV` | Pins one Apple TV |
+| `TVOS_PLATFORM_NAME` | No | — | Default `tvOS`. Set `iOS` if the grid lists its Apple TV only under iOS |
+| `USE_PREINSTALLED_RUNNER`, `IOS_RUNNER_BUNDLE_ID`, `IOS_RUNNER_URL` | No | — | As for `ios` (see `.env.example`) |
+| `RA_TESTSUITE` | No | Suite label on the dashboard, default `appium-js` | same |
+
+`APP_PACKAGE`, `APP_ACTIVITY`, `BUNDLE_ID` and `APP_PATH` are ignored on both TV
+platforms, so a `.env` set up for the phone demo app still works.
+
+Minimal `.env` for a TV run:
+
+```env
+GRID_HOST=192.168.2.2:5555
+AUTH_TOKEN=<your grid token>
+# Optional: pin a device
+# DEVICE_UDID=27101HFDD79RBV
+```
+
+### CLI commands
+
+```bash
+# Whole TV suite
+npm run test:androidtv
+npm run test:tvos
+
+# Same, through PLATFORM (what the npm scripts set)
+PLATFORM=androidtv npm test
+PLATFORM=tvos npm test
+
+# Quick tier only (session + D-pad on the home screen)
+npm run test:androidtv -- --cucumberOpts.tagExpression='@smoke'
+
+# One scenario, by the line its "Scenario:" sits on
+npm run test:tvos -- --spec features/tv/tv-remote.feature:45
+
+# Pin one TV
+DEVICE_UDID=27101HFDD79RBV npm run test:androidtv
+DEVICE_UDID=ac3685136144990d73716d5ef06bd596e5a08a12 npm run test:tvos
+
+# Keep a second grid's settings in their own file (gitignored: .env.*)
+DOTENV_CONFIG_PATH=.env.box2 npm run test:tvos
+
+# Which TV slots the grid offers (class, platform, device, udid)
+curl -s -H "Authorization: Bearer $AUTH_TOKEN" http://$GRID_HOST/status \
+  | jq -r '.value.nodes[].slots[].stereotype
+           | select(."appium:deviceClass" == "TV" or ."appium:deviceClass" == "AppleTV")
+           | "\(."appium:deviceClass") \(.platformName) \(."appium:deviceName") \(."appium:udid")"'
+```
+
+A variable set in the shell wins over the env file, so a run can override one value
+without editing it. Leave `DEVICE_UDID` empty in the shell (`DEVICE_UDID= npm run …`) to
+unpin a device that the env file pins.
+
 **Home on Apple TV.** On tvOS 27.2.1 (measured 2026-12-02) the XCUITest `home` and
 `menu` presses do not leave an open app, the Home button can be set to open the TV app,
 and waking from the screensaver stops at the "Who's watching?" profile picker. So on
