@@ -2,7 +2,7 @@ import 'dotenv/config';
 import { createResultTracker, projectPath, reportTestId, reportTestName, suiteName, testIdFor } from './ra-report';
 import {
     type Capability, type Platform, baseUrl, browserCapability, currentPlatform, deviceClass,
-    isBrowserPlatform, specsFor,
+    isBrowserPlatform, isTvPlatform, specsFor,
 } from './platform';
 
 // android | ios (native app), web (desktop browser), mobileweb (Chrome on an
@@ -100,10 +100,39 @@ const iosCapability = {
     'ra:testsuite': suiteName(),
 };
 
+// Android TV / Google TV (e.g. Chromecast with Google TV). Same driver as a
+// phone; only the device class differs, which is what keeps a phone run off
+// the TV and this run off the phones. The TV suite starts on the launcher and
+// opens system Settings, so the phone app settings in .env (APP_PACKAGE,
+// APP_ACTIVITY, APP_PATH) are left out: a phone APK is no use on a TV.
+const { 'appium:appPackage': _appPackage, 'appium:appActivity': _appActivity, 'appium:app': _app, ...androidBase } =
+    androidCapability as Capability;
+const androidTvCapability = {
+    ...androidBase,
+    'appium:deviceClass': deviceClass('TV'),
+    // A TV has no runtime-permission dialogs worth granting, and granting
+    // them needs an installed app.
+    'appium:autoGrantPermissions': false,
+};
+
+// Apple TV. The XCUITest driver drives tvOS when platformName is tvOS: it
+// switches to the tvOS runner and to remote-button input. The grid lists the
+// Apple TV in the iOS fleet, so the class filter is what selects it.
+// TVOS_PLATFORM_NAME=iOS covers a grid that only matches platformName iOS.
+// As on Android TV, the phone app from .env (BUNDLE_ID, APP_PATH) is dropped.
+const { 'appium:bundleId': _bundleId, 'appium:app': _iosApp, ...iosBase } = iosCapability as Capability;
+const tvosCapability = {
+    ...iosBase,
+    platformName: process.env.TVOS_PLATFORM_NAME || 'tvOS',
+    'appium:deviceClass': deviceClass('AppleTV'),
+};
+
 /** Capability for a platform: the native-app ones above, or a browser one. */
 export function capabilityFor(p: Platform): Capability {
     if (p === 'ios') return iosCapability;
     if (p === 'android') return androidCapability;
+    if (p === 'androidtv') return androidTvCapability;
+    if (p === 'tvos') return tvosCapability;
     return browserCapability(p);
 }
 
@@ -113,7 +142,8 @@ export function capabilityFor(p: Platform): Capability {
  *  Browser platforms need no app. A CLI --cucumberOpts.tagExpression still
  *  overrides this. */
 export function tagExpressionFor(p: Platform): string {
-    if (isBrowserPlatform(p)) return '';
+    // The TV suite drives the home screen and the system Settings app.
+    if (isBrowserPlatform(p) || isTvPlatform(p)) return '';
     return process.env.APP_PACKAGE || process.env.BUNDLE_ID || process.env.APP_PATH ? '' : '@device';
 }
 
