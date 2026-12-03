@@ -21,6 +21,12 @@ Before(async function (scenario) {
         return;
     }
 
+    // A scenario that only works on one platform is skipped, not failed, on the other.
+    const tags = (scenario.pickle.tags || []).map((t) => t.name);
+    if ((tags.includes('@android-only') && driver.isIOS) || (tags.includes('@ios-only') && driver.isAndroid)) {
+        return 'skipped';
+    }
+
     const appId = process.env.BUNDLE_ID || process.env.APP_PACKAGE || 'com.example.app';
     try {
         await driver.activateApp(appId);

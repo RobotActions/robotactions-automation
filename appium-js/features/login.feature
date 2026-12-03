@@ -31,3 +31,13 @@ Feature: User Login
     When I click the login button
     Then I should see validation message "Please enter a valid email address"
     And I should see validation message "Please enter at least 8 characters"
+
+  Scenario: Successful sign up
+    Given I am on the sign up form
+    When I sign up with email "new@webdriver.io", password "Test1234!" and repeat password "Test1234!"
+    Then I should see the sign up success message "You successfully signed up!"
+
+  Scenario: Sign up with passwords that do not match
+    Given I am on the sign up form
+    When I sign up with email "new@webdriver.io", password "Test1234!" and repeat password "Other1234!"
+    Then I should see validation message "Please enter the same password"
