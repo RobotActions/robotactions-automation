@@ -7,6 +7,7 @@ BDD test automation using WebdriverIO, Appium, and Cucumber. One project covers 
 | Native app | Your app on a real Android or iOS device | `features/*.feature` |
 | Mobile web | Chrome on a real Android device, Safari on a real iOS device | `features/mobileweb/` |
 | Desktop web | A desktop browser on a grid node | `features/web/` |
+| TV | Android TV / Google TV, or Apple TV, driven by remote keys | `features/tv/` |
 
 The browser suites drive robotactions.com out of the box (`BASE_URL` changes the site).
 
@@ -53,6 +54,7 @@ appium-js/
 │   ├── data.feature             # Native app: in-memory vs on-disk data across an app restart
 │   ├── smoke.feature            # Native: device-level smoke (@device, no app needed)
 │   ├── mobileweb/               # Mobile web: robotactions.com in the device browser
+│   ├── tv/                      # TV: remote navigation on Android TV and Apple TV
 │   └── web/                     # Desktop web: robotactions.com in a grid browser
 ├── pageobjects/                 # Page object models
 │   ├── Page.ts                  # Base page with mobile helpers (tap, swipe, typeText)
@@ -60,12 +62,14 @@ appium-js/
 │   ├── LoginPage.ts             # Login / Sign up screen
 │   ├── NavigationPage.ts        # Tab bar, screens, web context
 │   ├── FormsPage.ts / SwipePage.ts / DragPage.ts / DataPage.ts
-│   └── RobotActionsMobileWebPage.ts  # robotactions.com on a phone
+│   ├── RobotActionsMobileWebPage.ts  # robotactions.com on a phone
+│   └── TvRemote.ts              # Remote keys and focus for Android TV and Apple TV
 ├── step-definitions/            # Cucumber glue code
 │   ├── hooks.ts                 # Before/After hooks, app launch guard
 │   ├── login.steps.ts           # Login and sign-up steps
 │   ├── demo-app.steps.ts        # Navigation, Forms, Swipe, Drag, Data steps
 │   ├── smoke.steps.ts           # Device smoke steps
+│   ├── tv.steps.ts              # TV remote and focus steps
 │   ├── robotactions-mobileweb.steps.ts
 │   └── robotactions-web.steps.ts
 ├── test/
@@ -89,7 +93,7 @@ All device and server settings are controlled via environment variables (set in 
 
 | Variable        | Default              | Description                                      |
 |-----------------|----------------------|--------------------------------------------------|
-| `PLATFORM`      | `android`            | What `npm test` runs: `android` / `ios` (native app), `mobileweb` (Chrome on Android), `ios-mobileweb` (Safari on iOS), `web` (desktop browser) |
+| `PLATFORM`      | `android`            | What `npm test` runs: `android` / `ios` (native app), `mobileweb` (Chrome on Android), `ios-mobileweb` (Safari on iOS), `web` (desktop browser), `androidtv` / `tvos` (TV remote suite) |
 | `BASE_URL`      | `https://robotactions.com` | Site the desktop-web suite opens |
 | `BROWSER`       | `chrome`             | Desktop browser for `web` (`chrome`, `firefox`, `MicrosoftEdge`: whatever your grid's browser nodes offer) |
 | `WINDOW_SIZE`   | `1920,1080`          | Desktop browser window size for `web`, set by launch flag |
@@ -101,7 +105,8 @@ All device and server settings are controlled via environment variables (set in 
 | `GRID_HOST`     | `localhost:5555`     | Grid endpoint `host:port`. A standalone Appium server instead listens on `:4723`. |
 | `AUTH_TOKEN`    | _(empty)_            | Bearer token for authenticated grid endpoints    |
 | `RA_TESTSUITE`  | `appium-js`          | Test-suite label surfaced to the grid (`ra:testsuite`) |
-| `DEVICE_CLASS`  | `Phone` (android) / `iPhone` (ios) | Narrow the grid's choice by class (`Phone`, `iPhone`, `iPad`, `TV`, `AppleTV`…). Android and Android TV/Chromecast share one Appium `platformName`, so without this a plain `android` run could land on a Chromecast. |
+| `TVOS_PLATFORM_NAME` | `tvOS` | `platformName` sent for `tvos`. Set `iOS` if your grid lists its Apple TV only under iOS |
+| `DEVICE_CLASS`  | `Phone` (android) / `iPhone` (ios) / `TV` (androidtv) / `AppleTV` (tvos) | Narrow the grid's choice by class (`Phone`, `iPhone`, `iPad`, `TV`, `AppleTV`…). Android and Android TV/Chromecast share one Appium `platformName`, so without this a plain `android` run could land on a Chromecast. |
 
 ## Reporting results to the grid
 
@@ -121,6 +126,8 @@ failure. Reporting is best-effort and never fails the run.
 | `npm run test:web`   | Desktop browser on a grid node, robotactions.com (`BROWSER` picks the browser) |
 | `npm run test:mobileweb` | Chrome on a real Android phone, robotactions.com |
 | `npm run test:mobileweb:ios` | Safari on a real iPhone, robotactions.com |
+| `npm run test:androidtv` | TV remote suite on an Android TV / Google TV device |
+| `npm run test:tvos` | TV remote suite on an Apple TV |
 | `npm run test:regular` | Run Mocha specs in `test/specs/` (native app) |
 | `npm run test:grid-smoke` | Device-level smoke across Android and iOS slots, no app needed |
 | `npm run test:debug` | Run with Node inspector attached     |
@@ -137,6 +144,8 @@ The pinned `test:web` / `test:mobileweb*` scripts ignore `PLATFORM`, so they wor
 | `mobileweb` | Chrome on a real Android phone | `features/mobileweb/` | `npm run test:mobileweb` |
 | `ios-mobileweb` | Safari on a real iPhone | `features/mobileweb/` | `npm run test:mobileweb:ios` |
 | `web` | Desktop browser on a grid node (`BROWSER`) | `features/web/` | `npm run test:web` |
+| `androidtv` | Android TV / Google TV (Chromecast) | `features/tv/` | `npm run test:androidtv` |
+| `tvos` | Apple TV | `features/tv/` | `npm run test:tvos` |
 
 Any variable set in the shell wins over `.env`, so a platform can be picked per run
 without editing the file, e.g. `PLATFORM=ios npm test`.
@@ -158,6 +167,7 @@ without editing the file, e.g. `PLATFORM=ios npm test`.
 | `@mobileweb` | `features/mobileweb/` | The device-browser suite |
 | `@sanity` | `features/mobileweb/` | The deeper mobile-web checks beyond `@smoke` |
 | `@robotactions` | `features/web/` | The desktop-web suite |
+| `@tv` | `features/tv/` | The TV remote suite (`androidtv`, `tvos`) |
 
 `smoke.feature` is tagged `@smoke` as well as `@device`, so `@smoke` on a native platform
 also runs the device checks. Use `'@smoke and not @device'` for the app scenarios alone.
@@ -189,6 +199,10 @@ npm run test:web
 BROWSER=firefox WINDOW_SIZE=1440,900 npm run test:web
 npm run test:mobileweb -- --cucumberOpts.tagExpression='@smoke'
 npm run test:mobileweb:ios -- --cucumberOpts.tagExpression='@sanity'
+
+# TV: remote navigation on the home screen and in Settings, no app needed
+npm run test:androidtv
+npm run test:tvos -- --cucumberOpts.tagExpression='@smoke'
 
 # Mocha specs, filtered by test title
 npm run test:regular -- --mochaOpts.grep='login'
@@ -245,6 +259,33 @@ APP_PACKAGE=com.mycompany.myapp
 APP_ACTIVITY=.ui.activities.SplashActivity
 GRID_HOST=localhost:5555
 ```
+
+## TV Setup
+
+`features/tv/` drives a TV the way a viewer does: remote keys and the element that holds
+focus. A TV has no touchscreen, so taps and swipes do not apply. `pageobjects/TvRemote.ts`
+maps one set of keys (`up`, `down`, `left`, `right`, `select`, `back`, `home`, `playpause`)
+onto each platform:
+
+| Platform | Keys | Focus | Settings app |
+|----------|------|-------|--------------|
+| `androidtv` | `pressKeyCode` (`KEYCODE_DPAD_*`, `BACK`, `HOME`) | `new UiSelector().focused(true)` | `com.android.tv.settings` |
+| `tvos` | `mobile: pressButton` (`menu` stands in for `back`) | `//*[@focused="true"]` | `com.apple.TVSettings` |
+
+The suite needs no app under test: it uses the home screen and the system Settings app.
+To test your own TV app, open it with `tv().openApp('<package or bundle id>')` and reuse
+the same steps.
+
+**Home on Apple TV.** On tvOS 27.2.1 (measured 2026-12-02) the XCUITest `home` and
+`menu` presses do not leave an open app, the Home button can be set to open the TV app,
+and waking from the screensaver stops at the "Who's watching?" profile picker. So on
+`tvos`, `home` also closes whatever app is in front with `mobile: terminateApp` and picks
+the focused profile at the picker (never Add Profile), until the home screen
+(`com.apple.HeadBoard`) is in front. `openApp` skips `mobile: activateApp` when the app is
+already in front, because that call hangs for 120 s on the same build.
+
+The grid must have a node whose slot advertises the TV's device class. A grid with only
+phone and tablet slots answers `No nodes support the capabilities in the request`.
 
 ## iOS Setup
 
