@@ -4,6 +4,7 @@ import {
     type Capability, type Platform, baseUrl, browserCapability, currentPlatform, deviceClass,
     isBrowserPlatform, specsFor,
 } from './platform';
+import * as path from 'node:path';
 
 // android | ios (native app), web (desktop browser), mobileweb (Chrome on an
 // Android device) or ios-mobileweb (Safari on an iOS device). See platform.ts.
@@ -169,7 +170,8 @@ export const config = {
     },
 
     reporters: [
-        'spec',
+        // Spec reporter that labels devices by friendly model name (see ra-spec-reporter.mjs).
+        path.join(__dirname, 'ra-spec-reporter.mjs'),
         ['junit', {
             outputDir: './test-results',
             outputFileFormat: ({ cid }: { cid: string }) => `results-${cid}.xml`,
