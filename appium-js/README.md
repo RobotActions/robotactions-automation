@@ -182,7 +182,7 @@ npm test -- --cucumberOpts.tagExpression='not @android-only'
 npm test -- --spec features/login.feature
 
 # Pin one device (UDID from the grid's /status, see .env.example)
-DEVICE_UDID=00008030-00092DE93660802E PLATFORM=ios npm test -- --spec features/swipe.feature
+DEVICE_UDID=<your-iphone-udid> PLATFORM=ios npm test -- --spec features/swipe.feature
 
 # Browsers
 npm run test:web
