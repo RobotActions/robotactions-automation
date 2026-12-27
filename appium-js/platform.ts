@@ -9,10 +9,12 @@ import { suiteName } from './ra-report';
  *   web            desktop browser on a grid node       (features/web/)
  *   mobileweb      Chrome on a real Android device      (features/mobileweb/)
  *   ios-mobileweb  Safari on a real iOS device          (features/mobileweb/)
+ *   androidtv      Android TV / Google TV device        (features/tv/)
+ *   tvos           Apple TV                             (features/tv/)
  */
-export type Platform = 'android' | 'ios' | 'web' | 'mobileweb' | 'ios-mobileweb';
+export type Platform = 'android' | 'ios' | 'web' | 'mobileweb' | 'ios-mobileweb' | 'androidtv' | 'tvos';
 
-const PLATFORMS: readonly Platform[] = ['android', 'ios', 'web', 'mobileweb', 'ios-mobileweb'];
+const PLATFORMS: readonly Platform[] = ['android', 'ios', 'web', 'mobileweb', 'ios-mobileweb', 'androidtv', 'tvos'];
 
 export function currentPlatform(): Platform {
     const raw = (process.env.PLATFORM || 'android').toLowerCase();
@@ -32,6 +34,11 @@ export function baseUrl(fallback = 'https://robotactions.com'): string {
     return process.env.BASE_URL || fallback;
 }
 
+/** True for the TV platforms, which are driven with remote keys, not touch. */
+export function isTvPlatform(platform: Platform = currentPlatform()): boolean {
+    return platform === 'androidtv' || platform === 'tvos';
+}
+
 /** Device class the grid must match. Android and Android TV share one
  *  platformName, and iPads share iOS with iPhones, so a request without it
  *  can land on a TV or a tablet. DEVICE_CLASS overrides the default. */
@@ -47,6 +54,7 @@ export type Capability = Record<string, unknown>;
 export function specsFor(platform: Platform): string[] {
     if (platform === 'web') return ['./features/web/*.feature'];
     if (platform === 'mobileweb' || platform === 'ios-mobileweb') return ['./features/mobileweb/*.feature'];
+    if (isTvPlatform(platform)) return ['./features/tv/*.feature'];
     return ['./features/*.feature'];
 }
 

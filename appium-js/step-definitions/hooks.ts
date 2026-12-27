@@ -1,5 +1,5 @@
 import { Before, After, BeforeAll, AfterAll } from '@cucumber/cucumber';
-import { isBrowserPlatform } from '../platform';
+import { isBrowserPlatform, isTvPlatform } from '../platform';
 
 BeforeAll(async function () {
     console.log('Test suite starting...');
@@ -16,8 +16,9 @@ Before(async function (scenario) {
     // Device-level smoke scenarios need no app under test — skip app activation
     // so the smoke stays purely a "did the automation server start" check.
     const isDeviceSmoke = (scenario.pickle.tags || []).some((t) => t.name === '@device');
-    // Browser runs (web, mobileweb, ios-mobileweb) have no app to activate.
-    if (isDeviceSmoke || isBrowserPlatform()) {
+    // Browser runs (web, mobileweb, ios-mobileweb) have no app to activate,
+    // and the TV suite opens its own apps (features/tv/).
+    if (isDeviceSmoke || isBrowserPlatform() || isTvPlatform()) {
         return;
     }
 

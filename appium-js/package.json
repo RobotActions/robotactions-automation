@@ -10,6 +10,8 @@
     "test:web": "wdio run wdio.web.conf.ts",
     "test:mobileweb": "wdio run wdio.mobileweb.conf.ts",
     "test:mobileweb:ios": "wdio run wdio.ios-mobileweb.conf.ts",
+    "test:androidtv": "PLATFORM=androidtv wdio run wdio.conf.ts",
+    "test:tvos": "PLATFORM=tvos wdio run wdio.conf.ts",
     "test:grid-smoke": "wdio run wdio.grid-smoke.conf.ts"
   },
   "devDependencies": {
