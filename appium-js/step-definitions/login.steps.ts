@@ -31,3 +31,18 @@ Then('I should see the login success message {string}', async (message: string) 
 Then('I should see validation message {string}', async (message: string) => {
     await expect(LoginPage.validationMessage(message)).toBeDisplayed();
 });
+
+Given('I am on the sign up form', async () => {
+    await LoginPage.openSignUp();
+});
+
+When('I sign up with email {string}, password {string} and repeat password {string}',
+    async (email: string, password: string, repeat: string) => {
+        await LoginPage.signUp(email, password, repeat);
+    });
+
+Then('I should see the sign up success message {string}', async (message: string) => {
+    await LoginPage.signedUpTitle.waitForDisplayed({ timeout: 15000 });
+    await expect(LoginPage.validationMessage(message)).toBeDisplayed();
+    await LoginPage.dismissSuccess();
+});
