@@ -21,7 +21,7 @@ import { $, $$, browser } from '@wdio/globals';
 const HOME_URL = 'https://robotactions.com';
 
 /** Sub-tagline beneath the hero heading — stable copy, safe to assert. */
-export const HERO_TAGLINE = 'No credit card required';
+export const HERO_TAGLINE = 'no credit card';
 
 const SELECTORS = {
     main: 'main',
@@ -150,6 +150,20 @@ class RobotActionsMobileWebPage {
         }
     }
 
+    private async isNoneDisplayed(selector: string, timeout = SHORT_TIMEOUT): Promise<boolean> {
+        try {
+            await browser.waitUntil(async () => {
+                for (const el of await $$(selector)) {
+                    if (await el.isDisplayed()) return false;
+                }
+                return true;
+            }, { timeout, interval: 200 });
+            return true;
+        } catch {
+            return false;
+        }
+    }
+
     private async tap(selector: string, timeout = DEFAULT_TIMEOUT): Promise<void> {
         await (await this.firstDisplayed(selector, timeout)).click();
     }
@@ -169,48 +183,39 @@ class RobotActionsMobileWebPage {
     // ── Overlays ──────────────────────────────────────────────────────────
 
     /**
-     * Clears the two fixed overlays that cover content on a phone.
+     * Clears the two fixed overlays that cover content on a phone. Tapping an
+     * element under one fails with "element click intercepted".
      *
-     * The consent bar covers the lower third of the viewport, so a control
-     * scrolled to the centre of a shorter screen sits under it and the tap
-     * lands on the bar instead:
+     * The ORDER matters. The consent bar renders only after the visitor's first
+     * scroll, click or key press, so closing the greeting is what brings it up;
+     * looking for the bar first finds nothing and leaves it for the test to hit.
      *
-     *   AccordionTrigger is not clickable at point (205, 569). Other element
-     *   would receive the click: <p class="mt-2 text-sm leading-relaxed …">
+     * The greeting comes back about a second after EVERY page load, so this
+     * runs on every open. The consent answer is kept in a cookie, which a real
+     * iPhone holds between sessions, so the bar is skipped once answered.
      *
-     * That is why the FAQ scenarios failed on a Galaxy S20+ and Note9 but
-     * passed on a taller LG G9. Answering both overlays is what a visitor does
-     * first anyway. Mirrors `dismiss_overlays()` in the selenium-python
-     * template and `dismissOverlays()` in the playwright one.
-     *
-     * Once per browser session: the answers are stored, so neither overlay
-     * renders again, and probing on every page open cost ~10s per scenario
-     * (a Note9 run went from 1m43 to 4m29 before this guard).
+     * Mirrors `dismiss_overlays()` in the selenium-python template and
+     * `dismissOverlays()` in the playwright one.
      */
     async dismissOverlays(): Promise<void> {
-        if (this.overlaysCheckedFor === browser.sessionId) return;
-        await this.dismissIfPresent(SELECTORS.consentDecline);
         await this.dismissIfPresent(SELECTORS.chatGreetingDismiss);
-        this.overlaysCheckedFor = browser.sessionId;
+        if (await browser.execute(() => document.cookie.includes('zaraz-consent='))) return;
+        await this.dismissIfPresent(SELECTORS.consentDecline);
     }
-
-    private overlaysCheckedFor?: string;
 
     /**
      * Clicks a dismiss control if it shows up, then CONFIRMS the overlay went.
      *
-     * The probe is SHORT_TIMEOUT, not longer: a real iPhone keeps the stored
-     * consent choice between sessions, so after the first run the bar never
-     * renders and a long wait would be paid by every scenario. If a WebDriver
-     * click leaves it showing (iOS Safari can ignore one), a script click
-     * follows. Best-effort: an overlay is never the thing under test.
+     * If a WebDriver click leaves it showing (iOS Safari can ignore one), a
+     * script click follows. Best-effort: an overlay is never the thing under
+     * test.
      */
     private async dismissIfPresent(selector: string): Promise<void> {
         try {
             if (!(await this.isAnyDisplayed(selector))) return;
             const control = await this.firstDisplayed(selector, SHORT_TIMEOUT);
             await control.click();
-            if (!(await this.isAnyDisplayed(selector, 1000))) return;
+            if (await this.isNoneDisplayed(selector, 1000)) return;
             const still = await this.firstDisplayed(selector, SHORT_TIMEOUT);
             await browser.execute((el: HTMLElement) => el.click(), still as unknown as HTMLElement);
         } catch {
@@ -266,17 +271,7 @@ class RobotActionsMobileWebPage {
     }
 
     async isMobileMenuClosed(): Promise<boolean> {
-        try {
-            await browser.waitUntil(async () => {
-                for (const el of await $$(this.menuLink('Home'))) {
-                    if (await el.isDisplayed()) return false;
-                }
-                return true;
-            }, { timeout: SHORT_TIMEOUT, interval: 200 });
-            return true;
-        } catch {
-            return false;
-        }
+        return this.isNoneDisplayed(this.menuLink('Home'));
     }
 
     async isMenuLinkVisible(label: string): Promise<boolean> {
@@ -380,7 +375,16 @@ class RobotActionsMobileWebPage {
 
     // ── Pricing ───────────────────────────────────────────────────────────
 
+    /**
+     * Scrolls to the tier first: the cards stay at opacity 0 until they enter
+     * the viewport, and on a phone they stack well below the section's top.
+     */
     async isPricingTierVisible(name: string): Promise<boolean> {
+        const tier = await $(this.pricingTier(name));
+        await tier.waitForExist({ timeout: DEFAULT_TIMEOUT });
+        await browser.execute(
+            (el: HTMLElement) => el.scrollIntoView({ block: 'center' }),
+            tier as unknown as HTMLElement);
         return this.isAnyDisplayed(this.pricingTier(name), DEFAULT_TIMEOUT);
     }
 

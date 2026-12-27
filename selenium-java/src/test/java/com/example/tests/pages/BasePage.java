@@ -58,6 +58,40 @@ public abstract class BasePage {
         driver.get(baseUrl + (path == null ? "" : path));
     }
 
+    // ── Overlays ──────────────────────────────────────────────────────────
+
+    // Decline rather than Accept: a test run should not opt into analytics.
+    private static final By CONSENT_DECLINE =
+        By.xpath("//*[@role='region']//button[normalize-space()='Decline']");
+    private static final By CHAT_GREETING_DISMISS = By.xpath(
+        "//div[contains(@class,'fixed') and contains(@class,'bottom-[90px]')]//button[@aria-label]");
+
+    /**
+     * Close the chat greeting and answer the consent card. Best-effort.
+     *
+     * <p>The greeting goes FIRST. The card renders only after the visitor's
+     * first scroll, click or key press, so closing the greeting is what brings
+     * it up; looking for the card first finds nothing and leaves it for the
+     * test's own clicks to hit. The greeting shows about 1 s after every load.
+     * The consent answer is kept in a cookie, so the card shows only once.
+     */
+    public void dismissOverlays() {
+        try {
+            if (isAnyVisible(CHAT_GREETING_DISMISS, shortWait)) {
+                clickAnyVisible(CHAT_GREETING_DISMISS);
+            }
+            if (String.valueOf(executeScript("return document.cookie")).contains("zaraz-consent=")) {
+                return;
+            }
+            if (isAnyVisible(CONSENT_DECLINE, shortWait)) {
+                clickAnyVisible(CONSENT_DECLINE);
+                awaitNotDisplayed(CONSENT_DECLINE, shortWait);
+            }
+        } catch (RuntimeException ignored) {
+            // An overlay that will not close must not fail a test about the page.
+        }
+    }
+
     // ── Element access ────────────────────────────────────────────────────
 
     protected WebElement find(By locator) {
@@ -129,6 +163,20 @@ public abstract class BasePage {
 
     protected void clickAnyVisible(By locator, WebDriverWait handler) {
         elements.clickAnyVisible(locator, handler);
+    }
+
+    /**
+     * Scrolls to the element, then checks it is visible. The site fades cards
+     * and section headings in as they enter the viewport; until then they sit
+     * at opacity 0, which Selenium reports as hidden.
+     */
+    protected boolean isVisibleWhenScrolledTo(By locator) {
+        try {
+            executeScript("arguments[0].scrollIntoView({block:'center'});", find(locator));
+        } catch (RuntimeException e) {
+            return false;
+        }
+        return isAnyVisible(locator);
     }
 
     protected boolean awaitTrue(Function<WebDriver, Boolean> condition, WebDriverWait handler) {

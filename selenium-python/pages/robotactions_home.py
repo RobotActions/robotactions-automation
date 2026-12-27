@@ -46,17 +46,17 @@ def _collapse_ws(value: str) -> str:
 # The three H1 phrases that rotate on the hero section (~20s cycle).
 # Tests must assert against this set, not a single fixed string.
 KNOWN_HERO_PHRASES: List[str] = [
-    # Current copy (verified 2026-08-04): the H1 no longer rotates — 14 samples
-    # over 30 s returned this phrase on both desktop and mobile. The older
+    # Current copy (verified 2026-12-27) on both desktop and mobile. The H1 no
+    # longer rotates. The older
     # rotating phrases are kept so the assertion still passes if it comes back.
-    "Real devices, zero lag",
+    "Real devices, in real time",
     "From user story to raised defect",
     "Real Android & iOS devices",
     "Talk to your device",
 ]
 
 # Stable tagline beneath the rotating H1 — never changes with the cycle.
-STABLE_TAGLINE = "No credit card required"
+STABLE_TAGLINE = "no credit card"
 
 # Sentinel links used to determine whether a dropdown is open or closed.
 # Step definitions share this map rather than re-declaring it.
@@ -195,16 +195,20 @@ class RobotActionsHomePage(BasePage):
     def dismiss_overlays(self) -> None:
         """Answer the consent card and close the chat greeting. Best-effort.
 
-        The card renders 1.0-1.8 s after load on a fresh profile, so it gets a
-        short wait. The chat greeting arrives on a timer and is only closed if
-        it is already up: waiting for it would cost every scenario 5 s.
+        The greeting goes FIRST. The card renders only after the visitor's first
+        scroll, click or key press, so closing the greeting is what brings it
+        up; looking for the card first finds nothing and leaves it for the
+        test's own clicks to hit. The greeting shows about 1 s after every load.
+        The consent answer is kept in a cookie, so the card shows only once.
         """
         try:
+            if self.is_any_visible(self.CHAT_GREETING_DISMISS, self.short_wait):
+                self.click_any_visible(self.CHAT_GREETING_DISMISS)
+            if "zaraz-consent=" in self.execute_script("return document.cookie"):
+                return
             if self.is_any_visible(self.CONSENT_DECLINE, self.short_wait):
                 self.click_any_visible(self.CONSENT_DECLINE)
                 self.await_not_displayed(self.CONSENT_DECLINE, self.short_wait)
-            if any(e.is_displayed() for e in self.driver.find_elements(*self.CHAT_GREETING_DISMISS)):
-                self.click_any_visible(self.CHAT_GREETING_DISMISS)
         except Exception:
             # An overlay that will not close must not fail a test about the page.
             pass
@@ -219,8 +223,8 @@ class RobotActionsHomePage(BasePage):
         """Return True when the current H1 text contains at least one known phrase.
 
         Whitespace is collapsed on both sides before comparing. The H1 wraps with
-        a <br>, so its text arrives as "Real devices,\nzero lag." while the known
-        phrase reads "Real devices, zero lag" — a match that a literal substring
+        a <br>, so its text arrives as "Real devices,\nin real time." while the known
+        phrase reads "Real devices, in real time" — a match that a literal substring
         test misses purely on the line break.
         """
         text = _collapse_ws(self.hero_heading_text())
@@ -236,7 +240,7 @@ class RobotActionsHomePage(BasePage):
 
     def is_heading_visible(self, text: str) -> bool:
         """Return True when a heading at any level containing text is visible."""
-        return self.is_visible(self.heading_containing(text))
+        return self.is_visible_when_scrolled_to(self.heading_containing(text))
 
     def is_faq_question_visible(self, question: str) -> bool:
         """Return True when a FAQ accordion button containing question is visible.

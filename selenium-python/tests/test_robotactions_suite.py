@@ -77,6 +77,8 @@ def driver(request, grid_url: str, auth_token: str):
     options.add_argument("--no-sandbox")
     options.add_argument("--disable-dev-shm-usage")
     options.add_argument("--headless=new")
+    # The site shows its desktop nav only from 1280 px up.
+    options.add_argument("--window-size=1440,900")
     options.set_capability("ra:testName", test_name)
     options.set_capability("ra:testId", test_id)
     options.set_capability("ra:testsuite", SUITE)
@@ -128,7 +130,7 @@ def test_hero_section_visible(driver):
     # Stable tagline never rotates
     tagline = WebDriverWait(driver, 10).until(
         EC.visibility_of_element_located(
-            (By.XPATH, '//*[contains(normalize-space(), "No credit card required")]')
+            (By.XPATH, '//*[contains(text(), "no credit card")]')
         )
     )
     assert tagline.is_displayed(), "stable tagline not visible"
@@ -141,21 +143,25 @@ def test_navigation_links(driver):
     for label in ["Home", "Products", "Pricing", "FAQ", "Contact"]:
         link = WebDriverWait(driver, 5).until(
             EC.presence_of_element_located(
-                (By.XPATH, f'//nav//a[normalize-space()="{label}"]')
+                (By.XPATH, f'//nav//*[self::a or self::button][normalize-space()="{label}"]')
             )
         )
         assert link is not None, f"nav link {label!r} not found"
 
 
-@pytest.mark.meta(test_id="ROBOT-PRICING-001", test_name="Pricing section has Free, Shared, Enterprise tiers")
+@pytest.mark.meta(test_id="ROBOT-PRICING-001", test_name="Pricing section has Free, Manual, Automation, Enterprise tiers")
 def test_pricing_tiers(driver):
     driver.get(BASE_URL)
     pricing = WebDriverWait(driver, 10).until(
         EC.presence_of_element_located((By.ID, "pricing"))
     )
-    pricing_text = pricing.text
-    for tier in ["Free", "Shared", "Enterprise"]:
-        assert tier in pricing_text, f"pricing tier {tier!r} not found in #pricing section"
+    for tier in ["Free", "Manual", "Automation", "Enterprise"]:
+        heading = pricing.find_element(By.XPATH, f'.//h3[normalize-space()="{tier}"]')
+        # The cards stay at opacity 0 until they enter the viewport.
+        driver.execute_script("arguments[0].scrollIntoView({block:'center'});", heading)
+        WebDriverWait(driver, 5).until(
+            EC.visibility_of(heading), f"pricing tier {tier!r} not visible in #pricing section"
+        )
 
 
 @pytest.mark.meta(test_id="ROBOT-FAQ-001", test_name="FAQ section renders first accordion question")
@@ -191,15 +197,18 @@ def test_careers_reachable(driver):
     assert len(body) > 100, f"careers page body suspiciously short: {len(body)}b"
 
 
-@pytest.mark.meta(test_id="ROBOT-SERVICES-001", test_name="Services section contains Selenium/Appium/Playwright text")
+@pytest.mark.meta(test_id="ROBOT-SERVICES-001", test_name="Automation section contains Selenium/Appium/Playwright text")
 def test_services_section(driver):
     driver.get(BASE_URL)
+    # The frameworks moved out of #services into their own section.
     services = WebDriverWait(driver, 10).until(
-        EC.presence_of_element_located((By.ID, "services"))
+        EC.presence_of_element_located((By.ID, "automation-browsers"))
     )
-    services_text = services.text
-    assert "Selenium" in services_text or "Appium" in services_text or "Playwright" in services_text, (
-        "services section should mention at least one framework"
+    driver.execute_script("arguments[0].scrollIntoView({block:'center'});", services)
+    # The text fades in after the scroll, and hidden text is not returned.
+    WebDriverWait(driver, 5).until(
+        lambda _: any(name in services.text for name in ("Selenium", "Appium", "Playwright")),
+        "automation section should mention at least one framework",
     )
 
 

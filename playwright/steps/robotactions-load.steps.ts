@@ -26,12 +26,12 @@ Then('the hero heading should contain one of the known phrases', async ({ page }
   expect(text.trim().length, 'hero H1 must not be empty').toBeGreaterThan(3);
 });
 
-// The stable hero tagline is "No credit card required" — always present
+// The stable hero tagline contains "no credit card" — always present
 // in the hero regardless of which H1 phrase is currently displayed.
 Then('the stable hero tagline should be visible', async ({ page }) => {
   const hero = page.locator('#hero');
   await expect(
-    hero.getByText('No credit card required', { exact: false }),
+    hero.getByText('no credit card', { exact: false }),
   ).toBeVisible({ timeout: 10_000 });
 });
 

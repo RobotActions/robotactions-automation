@@ -34,10 +34,10 @@ class TestHomepageDesktop:
             f"H1 text '{h1_text}' is not one of the known rotation variants"
         )
 
-    def test_start_free_trial_button_visible(self, page: Page, base_url: str) -> None:
+    def test_start_free_button_visible(self, page: Page, base_url: str) -> None:
         hp = HomePage(page, base_url)
         hp.open()
-        expect(hp.start_free_trial_button()).to_be_visible()
+        expect(hp.start_free_button()).to_be_visible()
 
     def test_sign_in_button_visible(self, page: Page, base_url: str) -> None:
         hp = HomePage(page, base_url)
@@ -142,16 +142,16 @@ class TestHomepageMobile:
         hp.open()
         expect(hp.hero_tagline()).to_be_visible()
 
-    def test_start_free_trial_visible_on_mobile(self, base_url: str) -> None:
+    def test_start_free_button_visible_on_mobile(self, base_url: str) -> None:
         pg = self._mobile_page
         hp = HomePage(pg, base_url)
         hp.open()
-        expect(hp.start_free_trial_button()).to_be_visible()
+        expect(hp.start_free_button()).to_be_visible()
 
     def test_sign_in_not_surfaced_on_mobile(self, base_url: str) -> None:
         """Sign in / Sign up is a desktop-header affordance only.
 
-        At 390px the header drops it — `Start Free Trial` is the mobile CTA
+        At 390px the header drops it — `Start free` is the mobile CTA
         (covered by the test above). Asserted rather than deleted so the
         breakpoint difference stays documented: if sign-in ever returns to the
         mobile header, this test fails and the coverage gets revisited.
