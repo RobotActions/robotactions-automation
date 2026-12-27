@@ -95,7 +95,7 @@ accident.
 
 **iOS too.** Appwright only ships the iOS build for the Simulator, which a real
 iPhone cannot run, so the grid repo builds one from source and signs it for the
-fleet's devices (`appium-grid-service/scripts/build-wikipedia-ios.sh`). Upload
+fleet's devices (`ra-grid/scripts/build-wikipedia-ios.sh`). Upload
 the resulting `.ipa` on the Apps page (or `POST /upload`) and run:
 
 ```sh
