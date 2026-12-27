@@ -280,11 +280,11 @@ the same steps.
 
 | Variable | Needed | `androidtv` | `tvos` |
 |----------|--------|-------------|--------|
-| `GRID_HOST` | Yes | Grid `host:port`, e.g. `192.168.2.2:5555` | same |
+| `GRID_HOST` | Yes | Grid `host:port`, e.g. `grid.example.internal:5555` | same |
 | `AUTH_TOKEN` | Yes, on an authenticated grid | Bearer token for the grid | same |
 | `PLATFORM` | Only with `npm test` | `androidtv` | `tvos` |
 | `DEVICE_CLASS` | No | Default `TV` | Default `AppleTV` |
-| `DEVICE_UDID` | No | Pins one TV, e.g. `27101HFDD79RBV` | Pins one Apple TV |
+| `DEVICE_UDID` | No | Pins one TV, e.g. `<your-android-tv-udid>` | Pins one Apple TV |
 | `TVOS_PLATFORM_NAME` | No | — | Default `tvOS`. Set `iOS` if the grid lists its Apple TV only under iOS |
 | `USE_PREINSTALLED_RUNNER`, `IOS_RUNNER_BUNDLE_ID`, `IOS_RUNNER_URL` | No | — | As for `ios` (see `.env.example`) |
 | `RA_TESTSUITE` | No | Suite label on the dashboard, default `appium-js` | same |
@@ -295,10 +295,10 @@ platforms, so a `.env` set up for the phone demo app still works.
 Minimal `.env` for a TV run:
 
 ```env
-GRID_HOST=192.168.2.2:5555
+GRID_HOST=grid.example.internal:5555
 AUTH_TOKEN=<your grid token>
 # Optional: pin a device
-# DEVICE_UDID=27101HFDD79RBV
+# DEVICE_UDID=<your-android-tv-udid>
 ```
 
 ### CLI commands
@@ -319,8 +319,8 @@ npm run test:androidtv -- --cucumberOpts.tagExpression='@smoke'
 npm run test:tvos -- --spec features/tv/tv-remote.feature:45
 
 # Pin one TV
-DEVICE_UDID=27101HFDD79RBV npm run test:androidtv
-DEVICE_UDID=ac3685136144990d73716d5ef06bd596e5a08a12 npm run test:tvos
+DEVICE_UDID=<your-android-tv-udid> npm run test:androidtv
+DEVICE_UDID=<your-apple-tv-udid> npm run test:tvos
 
 # Keep a second grid's settings in their own file (gitignored: .env.*)
 DOTENV_CONFIG_PATH=.env.box2 npm run test:tvos
