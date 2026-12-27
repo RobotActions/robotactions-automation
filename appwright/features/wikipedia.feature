@@ -19,7 +19,7 @@ Feature: Wikipedia sample app
   #
   # iOS: Appwright only ships the Simulator build, which a real iPhone cannot
   # run, so the grid repo builds one from source and signs it for the fleet
-  # (appium-grid-service scripts/build-wikipedia-ios.sh). Upload the .ipa on
+  # (ra-grid scripts/build-wikipedia-ios.sh). Upload the .ipa on
   # the Apps page or with POST /upload, then:
   #
   #   APP_ID=<id>  BUNDLE_ID=org.wikimedia.wikipedia.robotactions  PLATFORM=ios
