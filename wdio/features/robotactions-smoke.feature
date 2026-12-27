@@ -45,7 +45,7 @@ Feature: robotactions.com smoke — homepage + nav + key surfaces
     Then I should see the heading "Chat AI Agent — Built Into Every Device Session"
 
   Scenario: Page renders the supported-frameworks section
-    Then I should see the heading "Selenium, Appium, Playwright, WebDriverIO"
+    Then I should see the heading "One endpoint. Every framework. Real hardware."
 
   Scenario: Page renders the record-and-replay section
     Then I should see the heading "Record, Fragment & Replay — Zero Code, Visual Test Authoring"
