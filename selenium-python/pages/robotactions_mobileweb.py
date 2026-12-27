@@ -30,7 +30,7 @@ from pages.wait_handlers import Locator
 HOME_URL = "https://robotactions.com"
 
 # Sub-tagline beneath the hero heading — stable copy, safe to assert.
-HERO_TAGLINE = "No credit card required"
+HERO_TAGLINE = "no credit card"
 
 # Synthesises the pointer + mouse sequence a real finger produces, with NO
 # trailing click.
@@ -208,7 +208,7 @@ class RobotActionsMobileWebPage(BasePage):
             if not self.is_any_visible(locator, wait):
                 return
             self.click_any_visible(locator)
-            if not self.is_any_visible(locator, self.short_wait):
+            if self.await_not_displayed(locator, self.short_wait):
                 return                      # gone — plain click was enough
             self.execute_script(
                 POINTER_TAP_JS, self.any_visible(locator, self.short_wait)
@@ -224,29 +224,24 @@ class RobotActionsMobileWebPage(BasePage):
         bubble above it, which arrives on a TIMER rather than at load — that
         delay is what made the failures look like flakiness rather than a
         second overlay.
+
+        The greeting goes FIRST. The consent bar renders only after the
+        visitor's first scroll, click or key press, so closing the greeting is
+        what brings it up; looking for the bar first finds nothing and leaves
+        it for the test's own taps to hit.
         """
-        self.dismiss_consent()
         self._dismiss(self.CHAT_GREETING_DISMISS, self.short_wait)
+        self.dismiss_consent()
 
     def dismiss_consent(self) -> None:
-        """Answer the consent bar if it is showing. No-op when it is not.
+        """Answer the consent bar unless it was already answered.
 
-        Probes with `short_wait`. An earlier version used `long_wait` on the
-        theory that a fresh session always shows the bar, so the wait would
-        cost nothing. That theory only held for desktop Chrome, which gets a
-        clean profile per session. A physical iPhone does NOT: Safari keeps
-        the stored consent choice between sessions, so once the bar has been
-        answered on that handset it never renders again and every scenario
-        paid the full 15s for an element that would never arrive. Stacked
-        across the suite that was the whole iOS-vs-Android runtime gap (356s
-        vs 198s), and the accumulated delay is what pushed borderline steps
-        past their own waits and made the run look flaky.
-
-        5s is measured, not guessed: on a fresh profile the bar renders in
-        1.0-1.8s (Zaraz loads from the edge), so this keeps ~3x headroom for
-        a slow handset while costing 5s rather than 15s when the bar is
-        already dismissed.
+        The answer is kept in a cookie. A physical iPhone holds that cookie
+        between sessions, so there the bar never renders again; reading the
+        cookie avoids waiting 5 s per page for an element that will not arrive.
         """
+        if "zaraz-consent=" in self.execute_script("return document.cookie"):
+            return
         self._dismiss(self.CONSENT_ACCEPT, self.short_wait)
 
     # ── Navigation ────────────────────────────────────────────────────────
@@ -313,7 +308,14 @@ class RobotActionsMobileWebPage(BasePage):
         return self.is_any_visible(self.menu_link(label), self.short_wait)
 
     def tap_menu_link(self, label: str) -> None:
-        self.click_any_visible(self.menu_link(label))
+        """Scroll the link to the middle of the menu, then tap it.
+
+        The menu is taller than the screen. Left to itself, ChromeDriver scrolls a
+        lower link only to the bottom edge, where the tap is intercepted.
+        """
+        link = self.any_visible(self.menu_link(label))
+        self.execute_script("arguments[0].scrollIntoView({block:'center'});", link)
+        link.click()
 
     # ── Layout / responsiveness ───────────────────────────────────────────
 
@@ -346,7 +348,7 @@ class RobotActionsMobileWebPage(BasePage):
         return self.is_any_visible(self.button_by_text(label))
 
     def is_heading_visible(self, text: str) -> bool:
-        return self.is_any_visible(self.heading_containing(text))
+        return self.is_visible_when_scrolled_to(self.heading_containing(text))
 
     # ── FAQ accordion ─────────────────────────────────────────────────────
 
@@ -389,7 +391,7 @@ class RobotActionsMobileWebPage(BasePage):
     # ── Pricing ───────────────────────────────────────────────────────────
 
     def is_pricing_tier_visible(self, name: str) -> bool:
-        return self.is_any_visible(self.pricing_tier(name))
+        return self.is_visible_when_scrolled_to(self.pricing_tier(name))
 
     # ── Header controls ───────────────────────────────────────────────────
 

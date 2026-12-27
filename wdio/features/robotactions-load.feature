@@ -17,9 +17,9 @@ Feature: RobotActions homepage — full nav coverage + load profile
     # one side of that boundary or the substring check never matches — a
     # word-spanning fragment like "story to raised" would fail even though
     # both halves are genuinely on screen. Verified live 2026-08-08: the
-    # rendered H1 is "Real devices,zero lag." (no space at the span join).
+    # rendered H1 was "Real devices,zero lag." (no space at the span join).
     Then the hero heading should contain "Real devices,"
-    And I should see the "Start Free Trial" button
+    And I should see the "Start free" button
     # "See how it works" is a per-slide secondary CTA (heroSlide1SecondaryCta
     # in the bundle) — only slide 1 defines it. The currently-active slide is
     # slide 2 ("Real devices, zero lag."), which has no secondary CTA at all,

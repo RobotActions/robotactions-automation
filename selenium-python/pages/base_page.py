@@ -85,6 +85,19 @@ class BasePage:
     ) -> None:
         self.elements.click_any_visible(locator, handler)
 
+    def is_visible_when_scrolled_to(self, locator: Locator) -> bool:
+        """Scroll to the element, then check it is visible.
+
+        The site fades cards and section headings in as they enter the viewport.
+        Until then they sit at opacity 0, which Selenium reports as hidden.
+        """
+        try:
+            element = self.find(locator)
+        except Exception:
+            return False
+        self.execute_script("arguments[0].scrollIntoView({block:'center'});", element)
+        return self.is_any_visible(locator)
+
     def await_true(
         self,
         condition: Callable[[WebDriver], Any],

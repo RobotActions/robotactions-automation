@@ -4,14 +4,17 @@ from pages.base_page import BasePage
 
 # Stable H1 rotation set — any one of these may be displayed at load time
 # The hero H1 is a rotation, so this stays a list — but the three phrases the
-# template shipped with are no longer served. Re-probed 2026-08-05 over five
+# template shipped with are no longer served. Re-probed 2026-12-27 over several
 # loads and only this one appeared; add variants here as they reappear rather
 # than asserting a single string.
 HERO_H1_VARIANTS = [
-    "Real devices, zero lag.",
+    "Real devices, in real time.",
 ]
 
-HERO_TAGLINE = "No credit card required • Cancel anytime • 30-day free trial"
+HERO_TAGLINE = (
+    "Free plan: 10 minutes of device time a day, no credit card"
+    " • Unlimited hours from $25/device/month"
+)
 
 
 class HomePage(BasePage):
@@ -31,7 +34,7 @@ class HomePage(BasePage):
 
     # Accessible names / placeholders used as locator arguments.
     SIGN_IN_NAME = "Sign in / Sign up"
-    START_TRIAL_NAME = "Start Free Trial"
+    START_FREE_NAME = "Start free"
     CONTACT_NAME_PLACEHOLDER = "Enter your name"
     CONTACT_EMAIL_PLACEHOLDER = "Enter your email address"
 
@@ -54,8 +57,9 @@ class HomePage(BasePage):
         # There are two in DOM (desktop + mobile variants); pick the visible one.
         return self.page.get_by_role("button", name=self.SIGN_IN_NAME).last
 
-    def start_free_trial_button(self) -> Locator:
-        return self.page.get_by_role("button", name=self.START_TRIAL_NAME)
+    def start_free_button(self) -> Locator:
+        # exact: the pricing section has its own "Start Free" button.
+        return self.page.get_by_role("button", name=self.START_FREE_NAME, exact=True)
 
     # ------------------------------------------------------------------ #
     # Hero section

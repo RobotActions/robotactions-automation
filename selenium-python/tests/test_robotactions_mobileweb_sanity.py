@@ -210,23 +210,26 @@ def test_hero_section(mobile_web):
     assert len(headings[0].text) > 8, f"h1 text suspiciously short: {headings[0].text!r}"
     tagline = WebDriverWait(mobile_web, 15).until(
         EC.presence_of_element_located(
-            (By.XPATH, '//*[contains(normalize-space(), "No credit card required")]')
+            (By.XPATH, '//*[contains(text(), "no credit card")]')
         )
     )
     assert tagline is not None, "stable hero tagline not found"
 
 
 @pytest.mark.meta(test_id="ROBOT-MWEB-PRICING-001",
-                  test_name="Pricing section shows Free / Shared / Enterprise tiers")
+                  test_name="Pricing section shows Free / Manual / Automation / Enterprise tiers")
 def test_pricing_tiers(mobile_web):
     _open_home(mobile_web)
     pricing = WebDriverWait(mobile_web, 15).until(
         EC.presence_of_element_located((By.XPATH, '//*[@id="pricing"]'))
     )
-    _scroll_to(mobile_web, pricing)
-    text = pricing.text
-    for tier in ["Free", "Shared", "Enterprise"]:
-        assert tier in text, f"pricing tier {tier!r} not found in #pricing"
+    for tier in ["Free", "Manual", "Automation", "Enterprise"]:
+        heading = pricing.find_element(By.XPATH, f'.//h3[normalize-space()="{tier}"]')
+        # The cards stay at opacity 0 until they enter the viewport.
+        _scroll_to(mobile_web, heading)
+        WebDriverWait(mobile_web, 5).until(
+            EC.visibility_of(heading), f"pricing tier {tier!r} not visible in #pricing"
+        )
 
 
 @pytest.mark.meta(test_id="ROBOT-MWEB-FAQ-001",

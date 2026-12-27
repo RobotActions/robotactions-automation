@@ -16,8 +16,8 @@ Feature: RobotActions Homepage
     Then I should see the stable hero tagline
 
   @smoke
-  Scenario: Start Free Trial button is visible
-    Then the "Start Free Trial" button is visible
+  Scenario: Start free button is visible
+    Then the "Start free" button is visible
 
   @smoke
   Scenario: Sign in button is visible
