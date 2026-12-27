@@ -32,7 +32,7 @@ public class RobotActionsMobileWebPage extends BasePage {
     private static final String HOME_URL = "https://robotactions.com";
 
     /** Sub-tagline beneath the hero heading — stable copy, safe to assert. */
-    public static final String HERO_TAGLINE = "No credit card required";
+    public static final String HERO_TAGLINE = "no credit card";
 
     // ── Static locators ───────────────────────────────────────────────────
 
@@ -116,11 +116,13 @@ public class RobotActionsMobileWebPage extends BasePage {
 
     public void openHomePage() {
         driver.get(HOME_URL);
+        dismissOverlays();
     }
 
     /** Opens {@code HOME_URL + path} — used for deep-link scenarios. */
     public void openPath(String path) {
         open(path);
+        dismissOverlays();
     }
 
     /**
@@ -170,8 +172,15 @@ public class RobotActionsMobileWebPage extends BasePage {
         return isAnyVisible(menuLink(label), shortWait);
     }
 
+    /**
+     * Scrolls the link to the middle of the menu, then taps it. The menu is
+     * taller than the screen. Left to itself, ChromeDriver scrolls a lower link
+     * only to the bottom edge, where the tap is intercepted.
+     */
     public void tapMenuLink(String label) {
-        clickAnyVisible(menuLink(label));
+        WebElement link = anyVisible(menuLink(label), wait);
+        executeScript("arguments[0].scrollIntoView({block:'center'});", link);
+        link.click();
     }
 
     // ── Layout / responsiveness ───────────────────────────────────────────
@@ -213,7 +222,7 @@ public class RobotActionsMobileWebPage extends BasePage {
     }
 
     public boolean isHeadingVisible(String text) {
-        return isAnyVisible(headingContaining(text));
+        return isVisibleWhenScrolledTo(headingContaining(text));
     }
 
     // ── FAQ accordion ─────────────────────────────────────────────────────
@@ -269,7 +278,7 @@ public class RobotActionsMobileWebPage extends BasePage {
     // ── Pricing ───────────────────────────────────────────────────────────
 
     public boolean isPricingTierVisible(String name) {
-        return isAnyVisible(pricingTier(name));
+        return isVisibleWhenScrolledTo(pricingTier(name));
     }
 
     // ── Header controls ───────────────────────────────────────────────────

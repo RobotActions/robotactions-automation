@@ -36,16 +36,16 @@ Feature: robotactions.com smoke — homepage + nav + key surfaces
     # two CTAs render at every screen size that ships in our device fleet.
     # "See how it works" used to be on this list but collapses below the
     # fold at ≤ 600px; dropped to keep the suite portable.
-    And I should see the "Start Free Trial" button
+    And I should see the "Start free" button
     And I should see the "Sign in / Sign up" button
     # Stable hero tagline that does NOT rotate — anchor we can rely on.
-    And the page should contain text "No credit card required"
+    And the page should contain text "no credit card"
 
   Scenario: Page renders the AI-agent section
     Then I should see the heading "Chat AI Agent — Built Into Every Device Session"
 
   Scenario: Page renders the supported-frameworks section
-    Then I should see the heading "Selenium, Appium, Playwright, WebDriverIO"
+    Then I should see the heading "One endpoint. Every framework. Real hardware."
 
   Scenario: Page renders the record-and-replay section
     Then I should see the heading "Record, Fragment & Replay — Zero Code, Visual Test Authoring"
@@ -94,9 +94,8 @@ Feature: robotactions.com smoke — homepage + nav + key surfaces
       | Enterprise |
 
   Scenario: Pricing section advertises the AI credit top-ups
-    Then I should see the heading "Top up AI usage anytime"
-    And I should see the heading "$5 credit"
-    And I should see the heading "$20 credit"
+    Then the page should contain text "Top up in the portal"
+    And the page should contain text "$5 of AI credit for $5"
 
   Scenario Outline: FAQ section includes the <slug> question
     Then I should see the FAQ question containing "<slug>"

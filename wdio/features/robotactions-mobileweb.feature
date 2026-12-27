@@ -35,7 +35,7 @@ Feature: RobotActions on mobile web (Appium, real device browser)
   Scenario: Hero renders on a small viewport
     Then the mobile hero heading should not be empty
     And the mobile hero tagline should be visible
-    And I should see the mobile "Start Free Trial" button
+    And I should see the mobile "Start free" button
 
   # ── Responsive layout ────────────────────────────────────────────────
   @smoke

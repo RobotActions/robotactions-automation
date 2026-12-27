@@ -27,7 +27,8 @@ xcodegen generate                  # → SampleApp.xcodeproj
 xcodebuild build-for-testing \
   -project SampleApp.xcodeproj -scheme SampleApp \
   -destination 'generic/platform=iOS' \
-  -derivedDataPath build
+  -derivedDataPath build \
+  -allowProvisioningUpdates DEVELOPMENT_TEAM=<TEAM_ID>
 # → build/Build/Products/  contains SampleApp.app, SampleAppUITests-Runner.app,
 #   and a *.xctestrun  — this is the compiled bundle you upload.
 ```
@@ -57,25 +58,39 @@ path (`USE_PREINSTALLED_RUNNER=true`), which avoids `xcodebuild` entirely.
 
 ## Run on the grid's native runner
 
-Zip the built products (the `.app` bundles + the `.xctestrun`), then submit through the same
-proxy as WebDriver sessions (`{{GRID_URL}}`, port 5555), `/t/<token>` auth. The bundle must
-be **signed for the target device's UDID** (enroll our device in your provisioning profile —
-the runner does *not* re-sign):
+Submit the bundle to the same address you use for WebDriver sessions (`{{GRID_URL}}`), with
+the same token. Copy the device's UDID from its page in RobotActions. The bundle must be
+**signed for that UDID**: add the device to your provisioning profile first, because the
+runner does *not* re-sign.
 
 ```bash
-cd build/Build/Products
-# Zip the whole Products tree. `*.app` does NOT glob here: xcodebuild puts the
-# .app bundles in a Debug-iphoneos/ subdirectory while the .xctestrun sits at the
-# top, so a `*.app *.xctestrun` pattern matches only the .xctestrun. The runner
-# searches the bundle recursively, so keeping the directory structure is correct.
-zip -r ~/ios-bundle.zip . -x '*.dSYM/*'
-
-curl -X POST "{{GRID_URL}}/t/{{AUTH_TOKEN}}/native/runs?platform=ios&devices=<udid>" \
-  --data-binary @~/ios-bundle.zip -H "Content-Type: application/zip"
-# → { "runId": "...", "status": "running" }
-
-curl "{{GRID_URL}}/t/{{AUTH_TOKEN}}/native/runs/<runId>"   # status + result (.xcresult on host)
+# Start, wait and print the result (exit code 0 = all passed)
+export GRID={{GRID_URL}} TOKEN={{AUTH_TOKEN}}
+../scripts/run-native.sh ios <udid[,udid]> build/Build/Products
 ```
+
+Several UDIDs **split** the suite across those devices; each test runs once. A failed test is
+retried once by default. Set `RETRIES=0` before the command to turn that off.
+`testFlakyPassesOnRetry` in this template fails its first attempt on purpose to show this, so
+expect it twice in the output.
+
+The same thing with plain `curl`:
+
+```bash
+# Zip the whole Products folder, keeping its structure
+(cd build/Build/Products && zip -qry "$OLDPWD/bundle.zip" . -x '*.dSYM/*')
+
+curl -X POST "$GRID/native/runs?platform=ios&devices=<udid>&retries=1" \
+  -H "Authorization: Bearer $TOKEN" -H "Content-Type: application/zip" \
+  --data-binary @bundle.zip
+# 202 { "runId": "nr-…", "status": "running" }
+
+curl -H "Authorization: Bearer $TOKEN" "$GRID/native/runs/<runId>"
+```
+
+`status` ends as `passed`, `failed`, or `error` (nothing ran, usually a signing problem). The
+answer lists every test. The `.xcresult` stays on the grid host (`reportDir`); ask your grid
+operator for it.
 
 ### Bundles over ~100 MB, or anything going through Cloudflare
 
@@ -92,10 +107,11 @@ the URL.
 ```bash
 AUTH="Authorization: Bearer {{AUTH_TOKEN}}"
 
-split -b 45m ~/ios-bundle.zip chunks/part.          # any size <= 50 MB
-N=$(ls chunks | wc -l)
+mkdir chunks
+split -b 45m bundle.zip chunks/part.          # any size <= 50 MB
+N=$(ls chunks | wc -l | tr -d ' ')
 
-UP=$(curl -s -X POST "{{GRID_URL}}/native/uploads?name=ios-bundle.zip&chunks=$N" -H "$AUTH" \
+UP=$(curl -s -X POST "{{GRID_URL}}/native/uploads?name=bundle.zip&chunks=$N" -H "$AUTH" \
      | jq -r .uploadId)
 
 i=0; for f in chunks/part.*; do

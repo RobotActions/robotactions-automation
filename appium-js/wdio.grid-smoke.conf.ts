@@ -1,5 +1,6 @@
 import 'dotenv/config';
 import { createHash } from 'node:crypto';
+import * as path from 'node:path';
 
 // Device-health smoke across the whole physical fleet, routed through the
 // Selenium Grid hub (NOT a single Appium). Each capability entry is a slot
@@ -91,7 +92,8 @@ export const config = {
     },
 
     reporters: [
-        'spec',
+        // Spec reporter that labels devices by friendly model name (see ra-spec-reporter.mjs).
+        path.join(__dirname, 'ra-spec-reporter.mjs'),
         ['junit', {
             outputDir: './test-results',
             outputFileFormat: ({ cid }: { cid: string }) => `grid-smoke-${cid}.xml`,

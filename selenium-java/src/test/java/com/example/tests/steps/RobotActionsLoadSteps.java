@@ -107,12 +107,12 @@ public class RobotActionsLoadSteps {
 
     /**
      * Asserts that the stable tagline beneath the rotating H1 is visible.
-     * "No credit card required • Cancel anytime • 30-day free trial" never rotates.
+     * "Free plan: … no credit card • Unlimited hours from …" never rotates.
      */
     @Then("the stable hero tagline should be visible")
     public void stableHeroTaglineVisible() {
         assertTrue(page().isStableTaglineVisible(),
-            "stable hero tagline containing 'No credit card required' is not visible");
+            "stable hero tagline containing 'no credit card' is not visible");
     }
 
     /** Legacy step kept for compatibility — delegates to the rotating-phrase check. */

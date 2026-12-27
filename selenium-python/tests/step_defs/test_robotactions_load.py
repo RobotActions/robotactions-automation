@@ -125,9 +125,9 @@ def hero_heading_contains_known_phrase(browser: WebDriver) -> None:
 
 @then("the stable hero tagline should be visible")
 def stable_hero_tagline_visible(browser: WebDriver) -> None:
-    """Assert the tagline that never rotates: 'No credit card required...'"""
+    """Assert the tagline that never rotates: '... no credit card ...'"""
     assert _page(browser).is_stable_tagline_visible(), (
-        "stable hero tagline containing 'No credit card required' is not visible"
+        "stable hero tagline containing 'no credit card' is not visible"
     )
 
 

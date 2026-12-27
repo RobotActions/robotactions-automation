@@ -28,27 +28,34 @@ compiled APKs are uploaded, and the tests execute on the reserved device.
 
 ## Run on the grid's native runner
 
-Submit the compiled bundle through the same proxy you use for WebDriver sessions
-(`{{GRID_URL}}`, port 5555), authenticated with the `/t/<token>` path prefix:
-
-The endpoint takes the two APKs as a **flat zip sent as the raw body**, with the
-parameters in the **query string** — not as multipart form fields.
+Submit the bundle to the same address you use for WebDriver sessions (`{{GRID_URL}}`), with
+the same token. Copy the device's serial from its page in RobotActions.
 
 ```bash
-# 1. Zip the two APKs (flat — no directory entries)
+# Start, wait and print the result (exit code 0 = all passed)
+export GRID={{GRID_URL}} TOKEN={{AUTH_TOKEN}}
+../scripts/run-native.sh android <serial[,serial]> \
+  app/build/outputs/apk/debug/app-debug.apk \
+  app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk
+```
+
+Several serials **split** the suite across those devices; each test runs once.
+
+The same thing with plain `curl`. The zip holds exactly those two APKs and is the raw request
+body, not a form field:
+
+```bash
 zip -j bundle.zip \
   app/build/outputs/apk/debug/app-debug.apk \
   app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk
 
-# 2. Submit. `devices` is REQUIRED — comma-separated adb serials.
-curl -X POST "{{GRID_URL}}/t/{{AUTH_TOKEN}}/native/runs?platform=android&devices=<serial[,serial]>" \
-  --data-binary @bundle.zip \
-  -H "Content-Type: application/zip"
-# → 202 { "runId": "nr-…", "status": "running" }
+curl -X POST "$GRID/native/runs?platform=android&devices=<serial>" \
+  -H "Authorization: Bearer $TOKEN" -H "Content-Type: application/zip" \
+  --data-binary @bundle.zip
+# 202 { "runId": "nr-…", "status": "running" }
 
-# 3. Poll until status leaves "running"
-curl "{{GRID_URL}}/t/{{AUTH_TOKEN}}/native/runs/nr-…"
-# → { "runId", "status", "devices", "result": { "passed", "failed", "ignored", "reportDir", "durationMs" } }
+# Poll until status leaves "running"
+curl -H "Authorization: Bearer $TOKEN" "$GRID/native/runs/<runId>"
 ```
 
 ### Bundles over ~100 MB, or anything going through Cloudflare
@@ -66,8 +73,9 @@ the URL.
 ```bash
 AUTH="Authorization: Bearer {{AUTH_TOKEN}}"
 
+mkdir chunks
 split -b 45m bundle.zip chunks/part.          # any size <= 50 MB
-N=$(ls chunks | wc -l)
+N=$(ls chunks | wc -l | tr -d ' ')
 
 UP=$(curl -s -X POST "{{GRID_URL}}/native/uploads?name=bundle.zip&chunks=$N" -H "$AUTH" \
      | jq -r .uploadId)
@@ -87,15 +95,6 @@ so a 50 MB chunk becomes a ~67 MB body and gives back the headroom the cap exist
 protect. The per-chunk ceiling is returned as `chunkLimitBytes` when you begin the upload
 (50 MB by default); a larger chunk is refused with `413`.
 
-Get the serials from `adb devices`, or from the grid so you only target devices it
-actually has:
-
-```bash
-curl -s {{GRID_URL}}/status \
-  | jq -r '.value.nodes[].slots[].stereotype
-           | select(.platformName == "ANDROID") | ."appium:udid"'
-```
-
 | Status | Meaning |
 |---|---|
 | `running` | in progress |
@@ -103,13 +102,13 @@ curl -s {{GRID_URL}}/status \
 | `failed` | the suite ran and at least one test failed |
 | `error` | nothing ran — no device match, install or signing failure; check `reportDir` |
 
-Errors on submit: `400` bad params or bundle · `401` unauthorized · `409` a target device is
-mid WebDriver-session · `404` the runner is disabled on that grid
-(`NATIVE_RUNNER_ENABLED=true` is required host-side).
+Errors on submit: `400` bad parameters or bundle · `401` bad token · `403` plan without phone
+automation · `404` runner disabled on that grid · `409` another user has the device · `413`
+bundle over 500 MB.
 
-The runner reserves the device(s), installs both APKs, runs the suite on-device via
-Marathon (sharding + flaky-retries), collects artifacts, then uninstalls + clears state
-and releases the device.
+The answer lists every test with its device and duration. The full Marathon report stays on
+the grid host (`reportDir`); ask your grid operator for it. The app and test packages are
+uninstalled from the device afterwards.
 
 ## Run locally against your own devices (optional)
 
@@ -119,5 +118,5 @@ With Marathon installed and a device on `adb`:
 marathon                       # uses ./Marathonfile
 ```
 
-Restrict to specific devices by adding `includeSerialRegexes: [ "^<serial>$" ]` to the
-`Marathonfile` (the runner injects this automatically for the reserved device).
+Restrict it to specific devices by adding `includeSerialRegexes: [ ".*<serial>" ]` to the
+`Marathonfile`. The runner does this for you.

@@ -22,7 +22,7 @@ Feature: RobotActions homepage — full nav coverage + load profile
   Scenario: Hero section renders stable tagline + primary CTAs
     Then the hero heading should contain one of the known phrases
     And the stable hero tagline should be visible
-    And I should see the "Start Free Trial" button
+    And I should see the "Start free" button
     And I should see the "Sign in / Sign up" button
 
   # ── Top-level nav: hash anchors ─────────────────────────────────────

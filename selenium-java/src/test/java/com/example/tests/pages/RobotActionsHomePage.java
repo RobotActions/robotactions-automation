@@ -31,18 +31,18 @@ public class RobotActionsHomePage extends BasePage {
      * Tests must assert against this set, not a single fixed string.
      */
     public static final List<String> KNOWN_HERO_PHRASES = Arrays.asList(
-        // Current copy (verified 2026-08-04): the H1 no longer rotates — 14
-        // samples over 30 s returned this phrase on both desktop and mobile.
+        // Current copy (verified 2026-12-27) on both desktop and mobile. The H1
+        // no longer rotates.
         // The older rotating phrases are kept so the assertion still passes if
         // the rotation comes back.
-        "Real devices, zero lag",
+        "Real devices, in real time",
         "From user story to raised defect",
         "Real Android & iOS devices",
         "Talk to your device"
     );
 
     /** Stable tagline beneath the rotating H1 — never changes with the cycle. */
-    public static final String STABLE_TAGLINE = "No credit card required";
+    public static final String STABLE_TAGLINE = "no credit card";
 
     /** Sentinel links used to decide whether a named dropdown is open or closed. */
     /**
@@ -157,32 +157,6 @@ public class RobotActionsHomePage extends BasePage {
         dismissOverlays();
     }
 
-    // Decline rather than Accept: a test run should not opt into analytics.
-    private static final By CONSENT_DECLINE =
-        By.xpath("//*[@role='region']//button[normalize-space()='Decline']");
-    private static final By CHAT_GREETING_DISMISS = By.xpath(
-        "//div[contains(@class,'fixed') and contains(@class,'bottom-[90px]')]//button[@aria-label]");
-
-    /**
-     * Answer the consent card and close the chat greeting. Best-effort. The
-     * card renders 1.0-1.8 s after load on a fresh profile, so it gets a short
-     * wait; the chat greeting arrives on a timer and is closed only if already
-     * up, since waiting for it would cost every scenario 5 s.
-     */
-    public void dismissOverlays() {
-        try {
-            if (isAnyVisible(CONSENT_DECLINE, shortWait)) {
-                clickAnyVisible(CONSENT_DECLINE);
-                awaitNotDisplayed(CONSENT_DECLINE, shortWait);
-            }
-            if (findAll(CHAT_GREETING_DISMISS).stream().anyMatch(WebElement::isDisplayed)) {
-                clickAnyVisible(CHAT_GREETING_DISMISS);
-            }
-        } catch (RuntimeException ignored) {
-            // An overlay that will not close must not fail a test about the page.
-        }
-    }
-
     /**
      * Returns the rendered text of {@code <body>}, waiting for it to be present.
      * Used by the mobile-web smoke steps, which assert on page copy rather than
@@ -207,8 +181,8 @@ public class RobotActionsHomePage extends BasePage {
      * single fixed string.
      *
      * <p>Whitespace is collapsed on both sides before comparing. The H1 wraps
-     * with a {@code <br>}, so its text arrives as {@code "Real devices,\nzero
-     * lag."} while the known phrase reads {@code "Real devices, zero lag"} — a
+     * with a {@code <br>}, so its text arrives as {@code "Real devices,\nin
+     * real time."} while the known phrase reads {@code "Real devices, in real time"} — a
      * match a literal {@code contains} misses purely on the line break.
      */
     public boolean heroHeadingMatchesKnownPhrase() {
@@ -244,7 +218,7 @@ public class RobotActionsHomePage extends BasePage {
      * visible on the page.
      */
     public boolean isHeadingVisible(String text) {
-        return isVisible(headingContaining(text));
+        return isVisibleWhenScrolledTo(headingContaining(text));
     }
 
     /**

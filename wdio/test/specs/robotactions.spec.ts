@@ -39,7 +39,7 @@ describe('RobotActions marketing site', () => {
         // contains(text(), ...) matches only the element owning the text node;
         // contains(normalize-space(), ...) would also match <html>, which is
         // always displayed and would make this assertion pass vacuously.
-        const tagline = await $("//*[contains(text(), 'No credit card required')]");
+        const tagline = await $("//*[contains(text(), 'no credit card')]");
         await expect(tagline).toBeDisplayed();
     });
 

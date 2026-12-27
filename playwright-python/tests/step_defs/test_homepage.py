@@ -37,8 +37,8 @@ def see_hero_tagline(home_page: HomePage) -> None:
 
 @then(parsers.parse('the "{label}" button is visible'))
 def cta_button_visible(home_page: HomePage, label: str) -> None:
-    if label == "Start Free Trial":
-        expect(home_page.start_free_trial_button()).to_be_visible()
+    if label == "Start free":
+        expect(home_page.start_free_button()).to_be_visible()
     elif label == "Sign in / Sign up":
         expect(home_page.sign_in_button()).to_be_visible()
     else:
